@@ -1,0 +1,110 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import Icon from './Icon.vue'
+import ToastHost from './ToastHost.vue'
+
+const auth = useAuthStore()
+const router = useRouter()
+
+const NAV = [
+  { to: '/dashboard', label: 'Inicio', icon: 'home' },
+  { to: '/groups', label: 'Mis pasanakus', icon: 'users' },
+  { to: '/join', label: 'Unirse', icon: 'key' },
+] as const
+
+const dark = ref(false)
+
+onMounted(() => {
+  const saved = (() => {
+    try {
+      return localStorage.getItem('pasanaku-theme')
+    } catch {
+      return null
+    }
+  })()
+  dark.value = saved ? saved === 'pasanaku-dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+  document.documentElement.dataset.theme = dark.value ? 'pasanaku-dark' : 'pasanaku'
+})
+
+function toggleTheme() {
+  dark.value = !dark.value
+  const theme = dark.value ? 'pasanaku-dark' : 'pasanaku'
+  document.documentElement.dataset.theme = theme
+  try {
+    localStorage.setItem('pasanaku-theme', theme)
+  } catch {
+    /* the choice just won't be remembered */
+  }
+}
+
+function logout() {
+  auth.logout()
+  router.push({ name: 'login' })
+}
+</script>
+
+<template>
+  <div class="min-h-dvh bg-base-200">
+    <a href="#contenido" class="btn btn-primary absolute left-2 top-2 z-[70] -translate-y-20 focus:translate-y-0">Saltar al contenido</a>
+
+    <header class="sticky top-0 z-40 border-b border-base-300 bg-base-100/95 backdrop-blur">
+      <div class="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4">
+        <RouterLink to="/dashboard" class="flex items-center gap-2 font-display text-xl font-extrabold text-primary" aria-label="Pasanaku, ir al inicio">
+          <img src="/favicon.svg" alt="" width="32" height="32" class="rounded-lg" />
+          Pasanaku
+        </RouterLink>
+
+        <nav class="ml-6 hidden gap-1 md:flex" aria-label="Principal">
+          <RouterLink
+            v-for="item in NAV"
+            :key="item.to"
+            :to="item.to"
+            class="btn btn-ghost min-h-11"
+            active-class="bg-base-200 font-bold text-primary"
+          >
+            <Icon :name="item.icon" />
+            {{ item.label }}
+          </RouterLink>
+        </nav>
+
+        <div class="ml-auto flex items-center gap-1">
+          <button type="button" class="btn btn-ghost min-h-11 min-w-11" :aria-label="dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'" @click="toggleTheme">
+            <Icon :name="dark ? 'sun' : 'moon'" />
+          </button>
+          <span class="hidden px-2 text-sm sm:inline">{{ auth.user?.display_name }}</span>
+          <button type="button" class="btn btn-ghost min-h-11" @click="logout">
+            <Icon name="logout" />
+            <span class="hidden sm:inline">Salir</span>
+            <span class="sr-only sm:hidden">Salir</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="contenido" tabindex="-1" class="mx-auto max-w-5xl px-4 pb-28 pt-6 outline-none md:pb-12">
+      <slot />
+      <p class="mt-10 text-center text-sm text-base-content/60">
+        Pasanaku solo organiza turnos y aportes. El dinero se entrega fuera de la app.
+      </p>
+    </main>
+
+    <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100 pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Principal">
+      <ul class="mx-auto grid max-w-md grid-cols-3">
+        <li v-for="item in NAV" :key="item.to">
+          <RouterLink
+            :to="item.to"
+            class="flex min-h-16 flex-col items-center justify-center gap-1 text-sm text-base-content/70"
+            active-class="font-bold !text-primary"
+          >
+            <Icon :name="item.icon" :size="24" />
+            {{ item.label }}
+          </RouterLink>
+        </li>
+      </ul>
+    </nav>
+
+    <ToastHost />
+  </div>
+</template>

@@ -1,0 +1,135 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque/wdth.css';
+@import '@fontsource-variable/instrument-sans';
+
+@plugin 'daisyui' {
+  themes: false;
+}
+
+/* Colours come from Andean weaving: indigo ink, one fuchsia for the current turn, and three signal colours. */
+@plugin 'daisyui/theme' {
+  name: 'pasanaku';
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f5f6fa;
+  --color-base-300: #e3e6f0;
+  --color-base-content: #1b2040;
+  --color-primary: #232a6b;
+  --color-primary-content: #ffffff;
+  --color-secondary: #4a55b0;
+  --color-secondary-content: #ffffff;
+  --color-accent: #d6246e;
+  --color-accent-content: #ffffff;
+  --color-neutral: #1e2352;
+  --color-neutral-content: #ffffff;
+  --color-info: #2563a8;
+  --color-info-content: #ffffff;
+  --color-success: #12806a;
+  --color-success-content: #ffffff;
+  --color-warning: #f5b700;
+  --color-warning-content: #231a00;
+  --color-error: #c8372d;
+  --color-error-content: #ffffff;
+  --radius-selector: 1rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin 'daisyui/theme' {
+  name: 'pasanaku-dark';
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #161a33;
+  --color-base-200: #0f1226;
+  --color-base-300: #262b4d;
+  --color-base-content: #e8eafb;
+  --color-primary: #9aa6ff;
+  --color-primary-content: #10143a;
+  --color-secondary: #7b86e0;
+  --color-secondary-content: #10143a;
+  --color-accent: #ff5c9a;
+  --color-accent-content: #3a0020;
+  --color-neutral: #262b4d;
+  --color-neutral-content: #e8eafb;
+  --color-info: #6aa7ff;
+  --color-info-content: #06203f;
+  --color-success: #3dd6b0;
+  --color-success-content: #00281e;
+  --color-warning: #ffc83d;
+  --color-warning-content: #231a00;
+  --color-error: #ff7a70;
+  --color-error-content: #3a0a06;
+  --radius-selector: 1rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Instrument Sans Variable', system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-variation-settings: 'wdth' 90;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  button,
+  a,
+  [role='button'],
+  summary,
+  select,
+  label[for] {
+    cursor: pointer;
+  }
+}
+
+/* The only animation nobody asked for: the wheel of turns draws itself once. */
+@keyframes wheel-draw {
+  from {
+    stroke-dashoffset: var(--len);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.wheel-segment {
+  stroke-dasharray: var(--len) 999;
+  animation: wheel-draw 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 110ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wheel-segment {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

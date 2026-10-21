@@ -1,0 +1,410 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import type { Contribution, ContributionStatus, Membership, OrderMode } from '@/api/types'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import ContributionRow from '@/components/ContributionRow.vue'
+import CopyCodeButton from '@/components/CopyCodeButton.vue'
+import EmptyState from '@/components/EmptyState.vue'
+import Icon from '@/components/Icon.vue'
+import ParticipantList from '@/components/ParticipantList.vue'
+import RoundCard from '@/components/RoundCard.vue'
+import SkeletonCard from '@/components/SkeletonCard.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import TurnWheel, { type WheelSegment } from '@/components/TurnWheel.vue'
+import { useGroupsStore } from '@/stores/groups'
+import { useUiStore } from '@/stores/ui'
+import { errorMessage } from '@/utils/errors'
+import { FREQUENCY_LABEL, activityLabel, formatAmount, formatDate, formatDateTime } from '@/utils/format'
+
+const props = defineProps<{ id: string }>()
+const router = useRouter()
+const store = useGroupsStore()
+const ui = useUiStore()
+
+const groupId = computed(() => Number(props.id))
+const group = computed(() => store.current)
+const loading = ref(true)
+const notFound = ref(false)
+const busy = ref(false)
+const busyContribution = ref<number | null>(null)
+const tab = ref<'history' | 'people' | 'activity'>('history')
+
+// --- Loading ---------------------------------------------------------------------------------
+
+async function load() {
+  loading.value = true
+  notFound.value = false
+  try {
+    await store.reload(groupId.value)
+  } catch (e) {
+    notFound.value = true
+    ui.error(errorMessage(e, 'No se pudo cargar el pasanaku.'))
+  } finally {
+    loading.value = false
+  }
+}
+onMounted(load)
+watch(groupId, load)
+
+// --- Derived state ---------------------------------------------------------------------------
+
+const rounds = computed(() => store.history?.rounds ?? [])
+const round = computed(() => group.value?.current_round ?? null)
+const sortedMembers = computed(() => [...(group.value?.members ?? [])].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)))
+const isDraft = computed(() => group.value?.status === 'borrador')
+const isRunning = computed(() => group.value?.status === 'activo' || group.value?.status === 'finalizado')
+const pendingCount = computed(() => (round.value ? round.value.total_count - round.value.paid_count : 0))
+const canClose = computed(() => group.value?.status === 'activo' && !!round.value && pendingCount.value === 0)
+const collectedIds = computed(() => rounds.value.filter((r) => r.status === 'cerrada').map((r) => r.beneficiary.id))
+
+const segments = computed<WheelSegment[]>(() =>
+  rounds.value.map((r) => ({
+    id: r.id,
+    name: r.beneficiary.user.display_name,
+    status: r.status === 'cerrada' ? 'closed' : r.status === 'en_curso' ? 'current' : 'pending',
+  })),
+)
+const wheelTitle = computed(() => {
+  if (group.value?.status === 'finalizado') return 'Terminó'
+  return round.value ? `Ronda ${round.value.number} de ${group.value?.rounds_total}` : ''
+})
+
+function rowMode(c: Contribution): 'admin' | 'self' | 'readonly' {
+  const g = group.value
+  if (!g || g.status !== 'activo' || round.value?.status !== 'en_curso') return 'readonly'
+  if (g.is_admin) return 'admin'
+  return c.membership.id === g.my_membership_id && g.allows_self_payment ? 'self' : 'readonly'
+}
+
+// --- Order (draft) ---------------------------------------------------------------------------
+
+const draftOrder = ref<Membership[]>([])
+const orderDirty = ref(false)
+watch(
+  sortedMembers,
+  (list) => {
+    draftOrder.value = [...list]
+    orderDirty.value = false
+  },
+  { immediate: true },
+)
+const orderSaved = computed(() => sortedMembers.value.length > 0 && sortedMembers.value.every((m) => m.order !== null))
+
+function move(index: number, delta: -1 | 1) {
+  const list = [...draftOrder.value]
+  const target = index + delta
+  if (target < 0 || target >= list.length) return
+  ;[list[index], list[target]] = [list[target], list[index]]
+  draftOrder.value = list
+  orderDirty.value = true
+}
+
+// --- Start mode ------------------------------------------------------------------------------
+
+const orderMode = ref<OrderMode>('random')
+const canStart = computed(() => (group.value?.members_count ?? 0) >= 2 && (orderMode.value === 'random' || (orderSaved.value && !orderDirty.value)))
+
+// --- Confirmations and actions ---------------------------------------------------------------
+
+type ConfirmKind = 'start' | 'order' | 'close' | 'cancel' | 'leave' | 'code'
+const confirmKind = ref<ConfirmKind | null>(null)
+
+const CONFIRM = computed(() => {
+  const g = group.value
+  return {
+    start: {
+      title: 'Iniciar el pasanaku',
+      text: `Se crearán ${g?.members_count} rondas, una por participante, con el orden ${orderMode.value === 'random' ? 'sorteado al azar' : 'que has definido'}. Después no se podrán cambiar el orden, el importe ni los participantes.`,
+      label: 'Iniciar pasanaku',
+      danger: false,
+    },
+    order: { title: 'Guardar el orden de cobro', text: 'Los participantes verán este orden. Podrás cambiarlo hasta que inicies el pasanaku.', label: 'Guardar orden', danger: false },
+    close: {
+      title: `Cerrar la ronda ${round.value?.number ?? ''}`,
+      text: `Confirmas que ${round.value?.beneficiary.user.display_name ?? 'quien cobra'} ya recibió el dinero fuera de la app. La ronda quedará cerrada y empezará la siguiente.`,
+      label: 'Cerrar ronda',
+      danger: false,
+    },
+    cancel: { title: 'Cancelar el grupo', text: 'El grupo se cancelará y nadie podrá unirse. No se puede deshacer.', label: 'Cancelar grupo', danger: true },
+    leave: { title: 'Salir del grupo', text: 'Dejarás de ver este pasanaku. Podrás volver a entrar con el código mientras no haya empezado.', label: 'Salir del grupo', danger: true },
+    code: { title: 'Generar un código nuevo', text: 'El código anterior dejará de funcionar. Quien ya esté dentro del grupo no se ve afectado.', label: 'Generar código', danger: false },
+  }
+})
+
+async function run(action: () => Promise<unknown>, success: string) {
+  busy.value = true
+  try {
+    await action()
+    ui.success(success)
+    confirmKind.value = null
+  } catch (e) {
+    ui.error(errorMessage(e))
+    confirmKind.value = null
+    await load()
+  } finally {
+    busy.value = false
+  }
+}
+
+async function confirmAction() {
+  const id = groupId.value
+  switch (confirmKind.value) {
+    case 'start':
+      return run(() => store.start(id, orderMode.value), 'Pasanaku iniciado. Ya están las rondas y los aportes.')
+    case 'order':
+      return run(() => store.setOrder(id, draftOrder.value.map((m) => m.id)), 'Orden guardado.')
+    case 'close':
+      return run(() => store.closeRound(id, round.value!.id), 'Ronda cerrada.')
+    case 'cancel':
+      return run(() => store.cancel(id), 'Grupo cancelado.')
+    case 'code':
+      return run(() => store.newInviteCode(id), 'Código nuevo generado.')
+    case 'leave': {
+      busy.value = true
+      try {
+        await store.leave(id)
+        ui.success('Has salido del grupo.')
+        await router.push({ name: 'groups' })
+      } catch (e) {
+        ui.error(errorMessage(e))
+        confirmKind.value = null
+      } finally {
+        busy.value = false
+      }
+    }
+  }
+}
+
+async function setContribution(c: Contribution, status: ContributionStatus) {
+  busyContribution.value = c.id
+  try {
+    await store.setContribution(groupId.value, c.id, status)
+    ui.success(status === 'pagado' ? `Aporte de ${c.membership.user.display_name} marcado como pagado.` : 'Aporte actualizado.')
+  } catch (e) {
+    ui.error(errorMessage(e))
+    await load()
+  } finally {
+    busyContribution.value = null
+  }
+}
+
+async function toggleSelfPayment() {
+  const g = group.value
+  if (!g) return
+  busy.value = true
+  try {
+    await store.update(g.id, { allows_self_payment: !g.allows_self_payment })
+    ui.success(!g.allows_self_payment ? 'Ahora cada participante puede marcar su aporte.' : 'Ahora solo tú marcas los aportes.')
+  } catch (e) {
+    ui.error(errorMessage(e))
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <div>
+    <RouterLink to="/groups" class="btn btn-ghost -ml-3 min-h-11"><Icon name="back" /> Mis pasanakus</RouterLink>
+
+    <div v-if="loading && !group" class="mt-4 grid gap-4"><SkeletonCard v-for="n in 3" :key="n" /></div>
+
+    <EmptyState v-else-if="notFound || !group" title="No encontramos este pasanaku" text="Puede que no participes en él o que el enlace no sea correcto.">
+      <RouterLink to="/groups" class="btn btn-primary min-h-11">Ir a mis pasanakus</RouterLink>
+    </EmptyState>
+
+    <template v-else>
+      <header class="mt-2 flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="text-3xl font-bold">{{ group.name }}</h1>
+          <p v-if="group.description" class="mt-1 text-base-content/80">{{ group.description }}</p>
+        </div>
+        <StatusBadge kind="group" :status="group.status" />
+      </header>
+
+      <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="rounded-[14px] border border-base-300 bg-base-100 p-3">
+          <dt class="text-sm text-base-content/70">Aporte por ronda</dt>
+          <dd class="font-display text-xl font-bold text-primary">{{ formatAmount(group.amount, group.currency) }}</dd>
+        </div>
+        <div class="rounded-[14px] border border-base-300 bg-base-100 p-3">
+          <dt class="text-sm text-base-content/70">Frecuencia</dt>
+          <dd class="font-semibold capitalize">{{ group.frequency }}</dd>
+          <dd class="text-xs text-base-content/60">{{ FREQUENCY_LABEL[group.frequency] }}</dd>
+        </div>
+        <div class="rounded-[14px] border border-base-300 bg-base-100 p-3">
+          <dt class="text-sm text-base-content/70">Participantes</dt>
+          <dd class="font-semibold">{{ group.members_count }} de {{ group.max_participants }}</dd>
+        </div>
+        <div class="rounded-[14px] border border-base-300 bg-base-100 p-3">
+          <dt class="text-sm text-base-content/70">Empieza</dt>
+          <dd class="font-semibold">{{ formatDate(group.start_date) }}</dd>
+        </div>
+      </dl>
+
+      <!-- DRAFT -->
+      <template v-if="isDraft">
+        <section v-if="group.is_admin && group.invite_code" class="mt-6 rounded-[20px] border border-base-300 bg-base-100 p-5" aria-labelledby="invite">
+          <h2 id="invite" class="text-xl font-bold">Invita a los participantes</h2>
+          <p class="mt-1 text-base-content/70">Pasa este código a quien quieras que participe. Se unen desde «Unirse».</p>
+          <div class="mt-3"><CopyCodeButton :code="group.invite_code" /></div>
+          <button type="button" class="btn btn-ghost mt-3 min-h-11" :disabled="busy" @click="confirmKind = 'code'"><Icon name="key" /> Generar un código nuevo</button>
+        </section>
+
+        <section class="mt-6 rounded-[20px] border border-base-300 bg-base-100 p-5" aria-labelledby="people-draft">
+          <h2 id="people-draft" class="text-xl font-bold">Participantes y orden de cobro</h2>
+          <p v-if="group.is_admin" class="mt-1 text-base-content/70">Si quieres un orden propio, muévelos y guárdalo. Si no, puedes sortearlo al iniciar.</p>
+          <ParticipantList
+            class="mt-2"
+            :members="group.is_admin ? draftOrder : sortedMembers"
+            :admin-id="group.admin.id"
+            :my-membership-id="group.my_membership_id"
+            :reorderable="group.is_admin && draftOrder.length > 1"
+            :busy="busy"
+            @move="move"
+          />
+          <button v-if="group.is_admin && draftOrder.length > 1" type="button" class="btn btn-outline mt-3 min-h-11" :disabled="busy || !orderDirty" @click="confirmKind = 'order'">
+            Guardar el orden
+          </button>
+        </section>
+
+        <section v-if="group.is_admin" class="mt-6 rounded-[20px] border-2 border-primary bg-base-100 p-5" aria-labelledby="start">
+          <h2 id="start" class="text-xl font-bold">Iniciar el pasanaku</h2>
+          <fieldset class="mt-3">
+            <legend class="mb-2 font-medium">¿Cómo se decide quién cobra primero?</legend>
+            <label class="mb-2 flex cursor-pointer items-start gap-3">
+              <input v-model="orderMode" type="radio" value="random" class="radio radio-primary mt-1" />
+              <span>Al azar<span class="block text-sm text-base-content/70">La app sortea el orden al iniciar.</span></span>
+            </label>
+            <label class="flex cursor-pointer items-start gap-3">
+              <input v-model="orderMode" type="radio" value="manual" class="radio radio-primary mt-1" />
+              <span>El orden que he definido<span class="block text-sm text-base-content/70">Guarda el orden en la lista de arriba antes de iniciar.</span></span>
+            </label>
+          </fieldset>
+          <p v-if="group.members_count < 2" class="mt-3 text-sm font-medium text-error" role="status">Hacen falta al menos 2 participantes para iniciar.</p>
+          <p v-else-if="orderMode === 'manual' && !canStart" class="mt-3 text-sm font-medium text-error" role="status">Guarda primero el orden de cobro.</p>
+          <button type="button" class="btn btn-primary mt-4 min-h-12" :disabled="busy || !canStart" @click="confirmKind = 'start'"><Icon name="repeat" /> Iniciar pasanaku</button>
+          <button type="button" class="btn btn-ghost btn-error ml-2 mt-4 min-h-12" :disabled="busy" @click="confirmKind = 'cancel'">Cancelar grupo</button>
+        </section>
+
+        <div v-else class="mt-6">
+          <button type="button" class="btn btn-outline btn-error min-h-11" :disabled="busy" @click="confirmKind = 'leave'">Salir del grupo</button>
+          <p class="mt-2 text-sm text-base-content/70">Esperando a que {{ group.admin.display_name }} inicie el pasanaku.</p>
+        </div>
+      </template>
+
+      <EmptyState v-else-if="group.status === 'cancelado'" class="mt-6" title="Este grupo se canceló antes de empezar" text="No se registraron rondas ni aportes." />
+
+      <!-- RUNNING / FINISHED -->
+      <template v-else-if="isRunning">
+        <section class="mt-6 rounded-[20px] border border-base-300 bg-base-100 p-5" aria-labelledby="wheel">
+          <h2 id="wheel" class="sr-only">Rueda de turnos</h2>
+          <TurnWheel :segments="segments">
+            <p class="font-display text-2xl font-extrabold leading-tight">{{ wheelTitle }}</p>
+            <p v-if="round" class="mt-1 text-sm">Cobra <strong>{{ round.beneficiary.user.display_name }}</strong></p>
+            <p v-if="round" class="text-sm text-base-content/70">{{ round.paid_count }}/{{ round.total_count }} aportes pagados</p>
+            <p v-else class="mt-1 text-sm text-base-content/70">Todos han cobrado</p>
+          </TurnWheel>
+        </section>
+
+        <div v-if="round" class="mt-6">
+          <RoundCard :round="round" :currency="group.currency" featured>
+            <ul class="mt-4 divide-y divide-base-300">
+              <ContributionRow
+                v-for="c in round.contributions"
+                :key="c.id"
+                :contribution="c"
+                :currency="group.currency"
+                :is-mine="c.membership.id === group.my_membership_id"
+                :mode="rowMode(c)"
+                :busy="busyContribution === c.id"
+                @set="(status) => setContribution(c, status)"
+              />
+            </ul>
+            <p v-if="group.is_admin" class="mt-3 text-sm text-base-content/70">Marca un aporte como pagado cuando el dinero ya se haya entregado fuera de la app.</p>
+            <div v-if="group.is_admin" class="mt-4 border-t border-base-300 pt-4">
+              <button type="button" class="btn btn-primary min-h-12" :disabled="busy || !canClose" @click="confirmKind = 'close'">
+                <Icon name="check" /> Cerrar la ronda {{ round.number }}
+              </button>
+              <p v-if="!canClose" class="mt-2 text-sm font-medium text-error" role="status">
+                Faltan {{ pendingCount }} {{ pendingCount === 1 ? 'aporte' : 'aportes' }} por marcar como pagados.
+              </p>
+            </div>
+          </RoundCard>
+        </div>
+
+        <EmptyState v-else class="mt-6" title="El pasanaku ha terminado" text="Todas las rondas están cerradas. Puedes consultar el historial completo debajo." />
+
+        <label v-if="group.is_admin && group.status === 'activo'" class="mt-4 flex cursor-pointer items-start gap-3 rounded-[14px] border border-base-300 bg-base-100 p-4">
+          <input type="checkbox" class="toggle toggle-primary mt-0.5" :checked="group.allows_self_payment" :disabled="busy" @change="toggleSelfPayment" />
+          <span>
+            <span class="font-medium">Cada participante marca su propio aporte</span>
+            <span class="block text-sm text-base-content/70">Si lo desactivas, solo tú marcas los aportes.</span>
+          </span>
+        </label>
+
+        <div class="mt-8" role="tablist" aria-label="Más información del grupo">
+          <div class="flex gap-1 overflow-x-auto border-b border-base-300">
+            <button
+              v-for="t in [{ id: 'history', label: 'Historial de rondas', icon: 'repeat' }, { id: 'people', label: 'Participantes', icon: 'users' }, { id: 'activity', label: 'Actividad', icon: 'list' }] as const"
+              :id="`tab-${t.id}`"
+              :key="t.id"
+              type="button"
+              role="tab"
+              class="btn btn-ghost min-h-12 shrink-0 rounded-b-none border-b-2"
+              :class="tab === t.id ? 'border-primary font-bold text-primary' : 'border-transparent'"
+              :aria-selected="tab === t.id"
+              :aria-controls="`panel-${t.id}`"
+              @click="tab = t.id"
+            >
+              <Icon :name="t.icon" :size="18" /> {{ t.label }}
+            </button>
+          </div>
+        </div>
+
+        <div v-show="tab === 'history'" id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="mt-4 grid gap-3">
+          <RoundCard v-for="r in rounds" :key="r.id" :round="r" :currency="group.currency">
+            <details class="mt-3">
+              <summary class="min-h-11 font-medium text-primary">Ver aportes de la ronda {{ r.number }}</summary>
+              <ul class="divide-y divide-base-300">
+                <li v-for="c in r.contributions" :key="c.id" class="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span>{{ c.membership.user.display_name }}<span v-if="c.paid_at" class="text-sm text-base-content/70"> · {{ formatDateTime(c.paid_at) }}</span></span>
+                  <StatusBadge kind="contribution" :status="c.status" />
+                </li>
+              </ul>
+            </details>
+          </RoundCard>
+        </div>
+
+        <div v-show="tab === 'people'" id="panel-people" role="tabpanel" aria-labelledby="tab-people" class="mt-4 rounded-[20px] border border-base-300 bg-base-100 p-5">
+          <ParticipantList :members="sortedMembers" :admin-id="group.admin.id" :my-membership-id="group.my_membership_id" :current-beneficiary-id="round?.beneficiary.id ?? null" :collected-ids="collectedIds" />
+        </div>
+
+        <div v-show="tab === 'activity'" id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" class="mt-4 rounded-[20px] border border-base-300 bg-base-100 p-5">
+          <ol v-if="store.activity.length" class="divide-y divide-base-300">
+            <li v-for="a in store.activity" :key="a.id" class="py-3">
+              <p>
+                <strong>{{ a.user?.display_name ?? 'Alguien' }}</strong> {{ activityLabel(a.action) }}
+                <span v-if="a.detail" class="text-base-content/70"> · {{ a.detail }}</span>
+              </p>
+              <p class="text-sm text-base-content/60">{{ formatDateTime(a.created_at) }}</p>
+            </li>
+          </ol>
+          <p v-else class="text-base-content/70">Todavía no hay actividad registrada.</p>
+        </div>
+      </template>
+
+      <ConfirmDialog
+        :open="!!confirmKind"
+        :title="CONFIRM[confirmKind ?? 'start'].title"
+        :text="CONFIRM[confirmKind ?? 'start'].text"
+        :confirm-label="CONFIRM[confirmKind ?? 'start'].label"
+        :danger="CONFIRM[confirmKind ?? 'start'].danger"
+        :busy="busy"
+        @confirm="confirmAction"
+        @cancel="confirmKind = null"
+      />
+    </template>
+  </div>
+</template>

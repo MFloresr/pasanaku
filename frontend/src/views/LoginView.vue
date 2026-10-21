@@ -1,0 +1,57 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { fieldErrors, loginSchema } from '@/api/schemas'
+import AuthLayout from '@/components/AuthLayout.vue'
+import FormField from '@/components/FormField.vue'
+import { useAuthStore } from '@/stores/auth'
+import { errorMessage } from '@/utils/errors'
+
+const auth = useAuthStore()
+const router = useRouter()
+const route = useRoute()
+
+const form = reactive({ login: '', password: '' })
+const errors = ref<Record<string, string>>({})
+const formError = ref('')
+const busy = ref(false)
+
+async function submit() {
+  formError.value = ''
+  const parsed = loginSchema.safeParse(form)
+  errors.value = parsed.success ? {} : fieldErrors(parsed.error)
+  if (!parsed.success) return
+  busy.value = true
+  try {
+    await auth.login(parsed.data.login, parsed.data.password)
+    const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/dashboard'
+    await router.push(next)
+  } catch (e) {
+    formError.value = errorMessage(e, 'No se pudo entrar. Revisa tus datos.')
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <AuthLayout title="Entrar" subtitle="Accede a tus pasanakus con tu correo o tu usuario.">
+    <form novalidate @submit.prevent="submit">
+      <div v-if="formError" class="alert alert-error mb-4" role="alert">{{ formError }}</div>
+      <FormField id="login" label="Correo o usuario" :error="errors.login" v-slot="{ describedBy, invalid }">
+        <input id="login" v-model="form.login" class="input input-bordered w-full min-h-11" :class="{ 'input-error': invalid }" autocomplete="username" autocapitalize="none" :aria-invalid="invalid" :aria-describedby="describedBy" />
+      </FormField>
+      <FormField id="password" label="Contraseña" :error="errors.password" v-slot="{ describedBy, invalid }">
+        <input id="password" v-model="form.password" type="password" class="input input-bordered w-full min-h-11" :class="{ 'input-error': invalid }" autocomplete="current-password" :aria-invalid="invalid" :aria-describedby="describedBy" />
+      </FormField>
+      <button type="submit" class="btn btn-primary mt-2 w-full min-h-12" :disabled="busy">
+        <span v-if="busy" class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+        Entrar
+      </button>
+    </form>
+    <template #footer>
+      ¿Todavía no tienes cuenta?
+      <RouterLink to="/register" class="link link-primary font-semibold">Crear cuenta</RouterLink>
+    </template>
+  </AuthLayout>
+</template>

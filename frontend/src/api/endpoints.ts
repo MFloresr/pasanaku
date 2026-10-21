@@ -1,0 +1,52 @@
+import { http, type Tokens } from './http'
+import type { ActivityEntry, Contribution, ContributionStatus, Dashboard, Group, History, OrderMode, Round, User } from './types'
+
+export interface GroupPayload {
+  name: string
+  description: string
+  amount: string
+  currency: string
+  frequency: string
+  start_date: string
+  max_participants: number
+  allows_self_payment: boolean
+}
+
+export const authApi = {
+  register: async (data: { username: string; email: string; first_name?: string; password: string }) =>
+    (await http.post<User>('/auth/register/', data)).data,
+  /** The API accepts either `email` or `username`. */
+  login: async (login: string, password: string) =>
+    (await http.post<Tokens>('/auth/login/', login.includes('@') ? { email: login, password } : { username: login, password })).data,
+  me: async () => (await http.get<User>('/auth/me/')).data,
+}
+
+export const groupsApi = {
+  list: async () => (await http.get<Group[]>('/groups/')).data,
+  get: async (id: number) => (await http.get<Group>(`/groups/${id}/`)).data,
+  create: async (data: GroupPayload) => (await http.post<Group>('/groups/', data)).data,
+  update: async (id: number, data: Partial<GroupPayload>) => (await http.patch<Group>(`/groups/${id}/`, data)).data,
+  newInviteCode: async (id: number) => (await http.post<Group>(`/groups/${id}/invite-code/`)).data,
+  join: async (code: string) => (await http.post<Group>('/groups/join/', { code })).data,
+  start: async (id: number, orderMode: OrderMode) => (await http.post<Group>(`/groups/${id}/start/`, { order_mode: orderMode })).data,
+  setOrder: async (id: number, memberships: number[]) => (await http.post<Group>(`/groups/${id}/order/`, { memberships })).data,
+  cancel: async (id: number) => (await http.post<Group>(`/groups/${id}/cancel/`)).data,
+  leave: async (id: number) => {
+    await http.post(`/groups/${id}/leave/`)
+  },
+  rounds: async (id: number) => (await http.get<Round[]>(`/groups/${id}/rounds/`)).data,
+  history: async (id: number) => (await http.get<History>(`/groups/${id}/history/`)).data,
+  activity: async (id: number) => (await http.get<ActivityEntry[]>(`/groups/${id}/activity/`)).data,
+}
+
+export const roundsApi = {
+  close: async (id: number) => (await http.post<Round>(`/rounds/${id}/close/`)).data,
+}
+
+export const contributionsApi = {
+  setStatus: async (id: number, status: ContributionStatus) => (await http.patch<Contribution>(`/contributions/${id}/`, { status })).data,
+}
+
+export const dashboardApi = {
+  get: async () => (await http.get<Dashboard>('/dashboard/')).data,
+}
