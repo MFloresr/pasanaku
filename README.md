@@ -39,6 +39,15 @@ Además: **días de gracia** (hasta 30; el retraso cuenta a partir de ahí) y un
    ```
 3. Sin claves, la app funciona igual: solo se desactivan los recordatorios y «Mi cuenta» lo explica.
 
+## Exportar el historial (CSV y PDF)
+
+En la página de un grupo, pestaña **Historial de rondas**, el panel plegable **Exportar historial** descarga el historial del grupo como **CSV** (para abrirlo en Excel o LibreOffice) o como **PDF** (para guardarlo o compartirlo). Se puede filtrar por fechas (de la ronda), estado de la ronda y estado del aporte; sin filtros se exporta todo. Cualquier participante del grupo puede exportar; quien no pertenece al grupo recibe un 404, como con el resto de datos del grupo. No salen correos ni teléfonos, solo lo que el grupo ya muestra a sus miembros.
+
+- **CSV:** separador `;`, UTF-8 con BOM (Excel lee bien los acentos), importes con coma decimal y fechas ISO. Columnas: Ronda, Fecha programada, Fecha de cierre, Beneficiario, Participante, Importe, Estado del aporte, Fecha de pago, Registrado por y, además, Multa por retraso y Estado de la multa. Al final va un resumen: total aportado, total recibido por cada beneficiario, rondas cerradas, aportes pendientes y retrasados, y multas. Se genera por trozos (`StreamingHttpResponse`) y los nombres que empiezan por `= + - @` llevan una comilla delante para que la hoja de cálculo no los ejecute como fórmula.
+- **PDF:** hecho con `reportlab` (sin navegador ni otras herramientas): portada con grupo, moneda, frecuencia, periodo y fecha de generación; resumen general; tabla de rondas; detalle de aportes; y pie con «Página X de Y».
+- Las exportaciones quedan en el registro de actividad del grupo y tienen un límite de 30 por hora y persona.
+- Parámetros opcionales: `from`, `to` (AAAA-MM-DD), `round_status`, `contribution_status`. Si alguno no es válido, la API responde 400 con el campo y el motivo.
+
 ## Panel de administración
 
 El panel de Django (`/admin/`, o la dirección de `ADMIN_URL`) es para quien gestiona la plataforma, no para los administradores de cada grupo, que trabajan en la propia app. Está en español, con filtros y buscadores, y permite:
@@ -67,6 +76,7 @@ pasanaku/
 - Python 3.12 o superior
 - Node.js 22 o superior
 - Docker (para PostgreSQL en desarrollo)
+- Las dependencias de Python (`pip install -r requirements.txt`) incluyen `reportlab`, que genera los PDF; no hace falta instalar nada más en el sistema.
 
 ## Puesta en marcha
 
@@ -140,7 +150,7 @@ Ninguno de los archivos `.env` se sube a Git.
 ```bash
 # Backend (desde backend/)
 python manage.py createsuperuser        # crea un superusuario (te pide los datos; no hay credenciales en el código)
-pytest                                  # 172 pruebas, con SQLite en memoria (no necesita Docker)
+pytest                                  # 202 pruebas, con SQLite en memoria (no necesita Docker)
 pytest --ds=config.settings             # las mismas pruebas contra PostgreSQL
 python manage.py update_round_statuses  # marca como «retrasado» los aportes cuya ronda ya pasó y calcula las multas
 python manage.py send_reminders         # envía los recordatorios de hoy al móvil (necesita las claves VAPID)
@@ -148,7 +158,7 @@ python manage.py generate_vapid_keys    # genera las claves de los recordatorios
 python manage.py seed_demo_data         # datos de ejemplo (--password o DEMO_PASSWORD; si no, genera una y la muestra una vez; --reset para recrearlos; --con-admin añade el superusuario demo_root del panel)
 
 # Frontend (desde frontend/)
-npm test                                # Vitest (35 pruebas)
+npm test                                # Vitest (40 pruebas)
 npm run build                           # comprobación de tipos y compilación
 ```
 
@@ -182,6 +192,7 @@ Versionada en `/api/v1/`. Las rutas salvo `auth/register/`, `auth/login/` y `aut
 | POST | `/groups/{id}/start/` | Iniciar con `{"order_mode": "random" o "manual"}` |
 | POST | `/groups/{id}/cancel/` · `/groups/{id}/leave/` | Cancelar (administrador) · salir (antes de iniciar) |
 | GET | `/groups/{id}/rounds/` · `/history/` · `/activity/` | Rondas · historial · registro de actividad |
+| GET | `/groups/{id}/export/csv/` · `/export/pdf/` | Historial como archivo; filtros opcionales `from`, `to`, `round_status`, `contribution_status` |
 | GET · POST | `/rounds/{id}/` · `/rounds/{id}/close/` | Detalle · cerrar ronda (administrador) |
 | PATCH | `/contributions/{id}/` | Cambiar el estado de un aporte |
 | POST | `/contributions/{id}/fee/` | El administrador marca la multa como `cobrada`, `perdonada` o `pendiente` |

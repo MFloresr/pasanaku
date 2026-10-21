@@ -4,9 +4,10 @@ from django.db.models import Prefetch, Sum
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from . import services
+from . import exports, services
 from .models import ActivityLog, Contribution, Group, Membership, Round
 from .serializers import (
     ActivitySerializer,
@@ -40,6 +41,7 @@ class GroupViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.Retrie
     """Groups the user belongs to. Anyone else gets a 404, so group ids cannot be probed."""
 
     http_method_names = ["get", "post", "patch", "head", "options"]
+    throttle_scope = None  # only the export actions set one
 
     def get_queryset(self):
         return (
@@ -124,6 +126,23 @@ class GroupViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.Retrie
                 "rounds": RoundSerializer(rounds, many=True, context={"request": request}).data,
             }
         )
+
+    def _export(self, request, kind):
+        group = self.get_object()
+        filters = exports.parse_filters(request.query_params)
+        services.log(group, request.user, "history_exported", f"{kind.upper()}" + (f" ({filters.describe()})" if filters.describe() else ""))
+        if kind == "csv":
+            return exports.csv_response(group, filters)
+        return exports.pdf_response(group, filters, request.user)
+
+    @action(detail=True, methods=["get"], url_path="export/csv", throttle_classes=[ScopedRateThrottle], throttle_scope="export")
+    def export_csv(self, request, pk=None):
+        """The group's history as a spreadsheet (every member can; the group is looked up among their own)."""
+        return self._export(request, "csv")
+
+    @action(detail=True, methods=["get"], url_path="export/pdf", throttle_classes=[ScopedRateThrottle], throttle_scope="export")
+    def export_pdf(self, request, pk=None):
+        return self._export(request, "pdf")
 
     @action(detail=True, methods=["get"])
     def activity(self, request, pk=None):

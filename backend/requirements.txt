@@ -8,3 +8,4 @@ tzdata
 pytest>=8.4
 pytest-django>=4.11
 pywebpush>=2.0,<3
+reportlab>=4.2

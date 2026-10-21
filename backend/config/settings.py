@@ -81,6 +81,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # CORS only for the frontend origin
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
+CORS_EXPOSE_HEADERS = ["Content-Disposition"]  # so the frontend can read the file name of an export
 
 # Push notifications (reminders on the phone). Generate the pair with: python manage.py generate_vapid_keys
 VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", default="")
@@ -93,7 +94,7 @@ ADMIN_URL = env("ADMIN_URL", default="admin/")
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_THROTTLE_RATES": {"auth": "30/hour"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "30/hour", "export": "30/hour"},
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "EXCEPTION_HANDLER": "pasanaku.exceptions.api_exception_handler",
 }

@@ -18,6 +18,20 @@ export interface GroupPayload {
   reminder_days_before: number
 }
 
+export interface ExportFilters {
+  from?: string
+  to?: string
+  round_status?: string
+  contribution_status?: string
+}
+
+export interface ExportFilters {
+  from?: string
+  to?: string
+  round_status?: string
+  contribution_status?: string
+}
+
 export const authApi = {
   register: async (data: { username: string; email: string; first_name?: string; password: string; accept_privacy: boolean }) =>
     (await http.post<User>('/auth/register/', data)).data,
@@ -49,6 +63,18 @@ export const groupsApi = {
   rounds: async (id: number) => (await http.get<Round[]>(`/groups/${id}/rounds/`)).data,
   history: async (id: number) => (await http.get<History>(`/groups/${id}/history/`)).data,
   activity: async (id: number) => (await http.get<ActivityEntry[]>(`/groups/${id}/activity/`)).data,
+  /** The history as a file. Filters are optional; empty ones are not sent. */
+  exportHistory: async (id: number, format: 'csv' | 'pdf', filters: ExportFilters = {}) => {
+    const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v))
+    const response = await http.get<Blob>(`/groups/${id}/export/${format}/`, { params, responseType: 'blob' })
+    return { blob: response.data, disposition: response.headers['content-disposition'] as unknown }
+  },
+  /** The history as a file. Filters are optional; empty ones are not sent. */
+  exportHistory: async (id: number, format: 'csv' | 'pdf', filters: ExportFilters = {}) => {
+    const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v))
+    const response = await http.get<Blob>(`/groups/${id}/export/${format}/`, { params, responseType: 'blob' })
+    return { blob: response.data, disposition: response.headers['content-disposition'] as unknown }
+  },
 }
 
 export const roundsApi = {

@@ -7,6 +7,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ContributionRow from '@/components/ContributionRow.vue'
 import CopyCodeButton from '@/components/CopyCodeButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ExportHistory from '@/components/ExportHistory.vue'
 import FeeRulesCard from '@/components/FeeRulesCard.vue'
 import Icon from '@/components/Icon.vue'
 import LateFeeFields, { type RulesForm } from '@/components/LateFeeFields.vue'
@@ -463,6 +464,7 @@ async function saveRules() {
 
         <section v-show="tab === 'history'" aria-labelledby="h-history" class="mt-4 grid gap-3">
           <h2 id="h-history" class="sr-only">Historial de rondas</h2>
+          <ExportHistory :group-id="group.id" />
           <RoundCard v-for="r in rounds" :key="r.id" :round="r" :currency="group.currency">
             <details class="mt-3">
               <summary class="min-h-11 font-medium text-primary">Ver aportes de la ronda {{ r.number }}</summary>

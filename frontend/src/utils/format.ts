@@ -91,6 +91,8 @@ const ACTIVITY_LABEL: Record<string, string> = {
   contribution_updated: 'actualizó un aporte',
   round_closed: 'cerró una ronda',
   fee_updated: 'actualizó una multa',
+  history_exported: 'exportó el historial',
+  history_exported: 'exportó el historial',
 }
 
 export function activityLabel(action: string): string {
