@@ -256,3 +256,20 @@ Los permisos se validan siempre en Django: quien no pertenece a un grupo recibe 
 ## Diseño
 
 Las decisiones de diseño están en [`design-system/pasanaku/MASTER.md`](design-system/pasanaku/MASTER.md). El elemento central es la **rueda de turnos**, un anillo con un segmento por participante.
+
+## Despliegue
+
+Publicado en Vercel (cuenta `flores9`) con la base de datos en Supabase; cada `git push` a `main` redespliega:
+
+| Pieza | Dónde |
+|---|---|
+| Frontend | proyecto `pasanaku-web` (raíz `frontend`), https://pasanaku-web.vercel.app |
+| API | proyecto `pasanaku-api` (raíz `backend`, Django), https://pasanaku-api.vercel.app |
+| Base de datos | Supabase, esquema `pasanaku` con su propio rol (`pasanaku_app`); la contraseña solo está en las variables de Vercel y en `backend/.env.production.local` (fuera de Git) |
+| Recordatorios | GitHub Actions `recordatorios.yml`, cada día a las 07:00 UTC (también a mano desde la pestaña Actions) |
+
+- Las variables de producción están en Vercel (API: `SECRET_KEY`, `DATABASE_URL`, `DEBUG`, `CORS_ALLOWED_ORIGINS`, `FRONTEND_URL`, `VAPID_*`, `ADMIN_URL`; frontend: `VITE_API_URL`, `VITE_CONTROLLER_NAME`, `VITE_CONTACT_EMAIL`). Las de `VITE_*` se incrustan al compilar: si las cambias, hay que redesplegar.
+- El panel de administración está en una dirección propia (`ADMIN_URL`), no en `/admin/`.
+- Migraciones: desde `backend/`, con `DATABASE_URL` apuntando a producción (`set -a; . ./.env.production.local; set +a; python manage.py migrate`).
+- Los correos de producción necesitan un servidor SMTP: añade `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` y `DEFAULT_FROM_EMAIL` en Vercel y como secretos del repositorio. Sin ellos, el comando no envía ni registra correos (los avisos de la app sí se crean).
+- Si cambia la URL de la API, actualiza `connect-src` en `frontend/vercel.json`.
