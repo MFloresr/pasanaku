@@ -10,18 +10,19 @@ const progress = computed(() => (props.round.total_count ? Math.round((props.rou
 </script>
 
 <template>
-  <section
+  <component
+    :is="featured ? 'section' : 'article'"
     class="border bg-base-100"
     :class="featured ? 'rounded-[20px] border-accent border-2 p-5 sm:p-6' : 'rounded-[14px] border-base-300 p-4'"
     :aria-labelledby="`round-${round.id}`"
   >
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h3 :id="`round-${round.id}`" :class="featured ? 'text-2xl font-bold' : 'text-lg font-semibold'">Ronda {{ round.number }}</h3>
+        <component :is="featured ? 'h2' : 'h3'" :id="`round-${round.id}`" :class="featured ? 'text-2xl font-bold' : 'text-lg font-semibold'">Ronda {{ round.number }}</component>
         <p class="mt-1 flex items-center gap-2 text-base-content/80">
           <Icon name="star" :size="16" />
           Cobra <strong>{{ round.beneficiary.user.display_name }}</strong>
-          · {{ formatAmount(round.total_amount, currency) }}
+          · <span class="num">{{ formatAmount(round.total_amount, currency) }}</span>
         </p>
         <p class="mt-0.5 flex items-center gap-2 text-sm text-base-content/70">
           <Icon name="calendar" :size="16" />
@@ -41,5 +42,5 @@ const progress = computed(() => (props.round.total_count ? Math.round((props.rou
     </div>
 
     <slot />
-  </section>
+  </component>
 </template>

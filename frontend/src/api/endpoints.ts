@@ -13,12 +13,18 @@ export interface GroupPayload {
 }
 
 export const authApi = {
-  register: async (data: { username: string; email: string; first_name?: string; password: string }) =>
+  register: async (data: { username: string; email: string; first_name?: string; password: string; accept_privacy: boolean }) =>
     (await http.post<User>('/auth/register/', data)).data,
   /** The API accepts either `email` or `username`. */
   login: async (login: string, password: string) =>
     (await http.post<Tokens>('/auth/login/', login.includes('@') ? { email: login, password } : { username: login, password })).data,
   me: async () => (await http.get<User>('/auth/me/')).data,
+  update: async (data: { first_name?: string; profile?: { phone?: string } }) => (await http.patch<User>('/auth/me/', data)).data,
+  /** Everything we hold about the user, as a JSON file to save. */
+  exportData: async () => (await http.get<Blob>('/auth/me/export/', { responseType: 'blob' })).data,
+  deleteAccount: async (password: string) => {
+    await http.delete('/auth/me/', { data: { password } })
+  },
 }
 
 export const groupsApi = {

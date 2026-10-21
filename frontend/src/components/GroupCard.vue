@@ -24,10 +24,10 @@ const summary = computed(() => {
     class="block rounded-[20px] border border-base-300 bg-base-100 p-5 transition-colors hover:border-primary focus-visible:border-primary"
   >
     <div class="flex items-start justify-between gap-3">
-      <h3 class="text-xl font-bold leading-tight">{{ group.name }}</h3>
+      <h3 class="min-w-0 break-words text-xl font-bold leading-tight">{{ group.name }}</h3>
       <StatusBadge kind="group" :status="group.status" />
     </div>
-    <p class="mt-2 text-lg font-semibold text-primary">
+    <p class="num mt-2 text-lg font-semibold text-primary">
       {{ formatAmount(group.amount, group.currency) }}
       <span class="text-base font-normal text-base-content/70">{{ FREQUENCY_LABEL[group.frequency] }}</span>
     </p>

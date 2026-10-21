@@ -3,7 +3,8 @@ import { useAuthStore } from '@/stores/auth'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    public?: boolean
+    public?: boolean // only for people who are not logged in (login, register)
+    open?: boolean // reachable logged in or not (privacy policy)
     title: string
   }
 }
@@ -19,6 +20,8 @@ export const router = createRouter({
     { path: '/groups', name: 'groups', component: () => import('@/views/GroupsView.vue'), meta: { title: 'Mis pasanakus' } },
     { path: '/groups/new', name: 'group-new', component: () => import('@/views/NewGroupView.vue'), meta: { title: 'Nuevo pasanaku' } },
     { path: '/groups/:id', name: 'group', component: () => import('@/views/GroupDetailView.vue'), props: true, meta: { title: 'Pasanaku' } },
+    { path: '/privacy', name: 'privacy', component: () => import('@/views/PrivacyView.vue'), meta: { open: true, title: 'Política de privacidad' } },
+    { path: '/account', name: 'account', component: () => import('@/views/AccountView.vue'), meta: { title: 'Mi cuenta' } },
     { path: '/join', name: 'join', component: () => import('@/views/JoinView.vue'), meta: { title: 'Unirse a un pasanaku' } },
     { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
   ],
@@ -27,6 +30,7 @@ export const router = createRouter({
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   await auth.restore()
+  if (to.meta.open) return
   if (!to.meta.public && !auth.isLoggedIn) return { name: 'login', query: { next: to.fullPath } }
   if (to.meta.public && auth.isLoggedIn) return { name: 'dashboard' }
 })

@@ -26,9 +26,13 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = await authApi.me()
   }
 
-  async function register(data: { username: string; email: string; first_name?: string; password: string }) {
+  async function register(data: { username: string; email: string; first_name?: string; password: string; accept_privacy: boolean }) {
     await authApi.register(data)
     await login(data.username, data.password)
+  }
+
+  async function updateProfile(data: { first_name?: string; profile?: { phone?: string } }) {
+    user.value = await authApi.update(data)
   }
 
   function logout() {
@@ -40,5 +44,5 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
   }
 
-  return { user, loaded, isLoggedIn, restore, login, register, logout }
+  return { user, loaded, isLoggedIn, restore, login, register, updateProfile, logout }
 })

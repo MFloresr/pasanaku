@@ -21,7 +21,7 @@ async function copy() {
 
 <template>
   <div class="flex flex-wrap items-center gap-2">
-    <code class="select-all rounded-[10px] bg-base-200 px-3 py-2 text-lg font-bold tracking-widest" aria-label="Código de invitación">{{ code }}</code>
+    <code translate="no" class="select-all rounded-[10px] bg-base-200 px-3 py-2 text-lg font-bold tracking-widest" aria-label="Código de invitación">{{ code }}</code>
     <button type="button" class="btn btn-outline min-h-11" @click="copy">
       <Icon :name="copied ? 'check' : 'copy'" />
       {{ copied ? 'Copiado' : 'Copiar' }}

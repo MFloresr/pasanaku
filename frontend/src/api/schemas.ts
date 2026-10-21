@@ -24,6 +24,7 @@ export const registerSchema = z.object({
   email: z.string().trim().max(254).pipe(z.email('Escribe un correo válido, por ejemplo nombre@dominio.com.')),
   first_name: z.string().trim().max(60, 'El nombre no puede superar 60 caracteres.').optional(),
   password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.'),
+  accept_privacy: z.literal(true, { error: 'Para crear la cuenta tienes que aceptar la política de privacidad.' }),
 })
 
 export const FREQUENCIES = [

@@ -93,6 +93,7 @@ La app queda en <http://localhost:5173>.
 | Variable | Descripción |
 |---|---|
 | `VITE_API_URL` | URL de la API, acabada en `/api/v1`. |
+| `VITE_CONTROLLER_NAME`, `VITE_CONTACT_EMAIL` | Quién es el responsable de los datos; se muestran en la política de privacidad. **Rellénalos antes de publicar la app**; mientras estén vacíos, la política avisa de que están pendientes. |
 
 Ninguno de los archivos `.env` se sube a Git.
 
@@ -101,13 +102,13 @@ Ninguno de los archivos `.env` se sube a Git.
 ```bash
 # Backend (desde backend/)
 python manage.py createsuperuser        # crea un superusuario (te pide los datos; no hay credenciales en el código)
-pytest                                  # 66 pruebas, con SQLite en memoria (no necesita Docker)
+pytest                                  # 79 pruebas, con SQLite en memoria (no necesita Docker)
 pytest --ds=config.settings             # las mismas pruebas contra PostgreSQL
 python manage.py update_round_statuses  # marca como «retrasado» los aportes pendientes cuya ronda ya pasó
 python manage.py seed_demo_data         # datos de ejemplo (--password o DEMO_PASSWORD; si no, genera una y la muestra una vez; --reset para recrearlos)
 
 # Frontend (desde frontend/)
-npm test                                # Vitest
+npm test                                # Vitest (25 pruebas)
 npm run build                           # comprobación de tipos y compilación
 ```
 
@@ -136,8 +137,9 @@ Versionada en `/api/v1/`. Las rutas salvo `auth/register/`, `auth/login/` y `aut
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/auth/register/` · `/auth/login/` · `/auth/token/refresh/` | Cuenta y sesión (el acceso admite correo o usuario) |
-| GET · PATCH | `/auth/me/` | Usuario y perfil |
+| POST | `/auth/register/` · `/auth/login/` · `/auth/token/refresh/` | Cuenta (exige `accept_privacy: true`) y sesión (el acceso admite correo o usuario) |
+| GET · PATCH · DELETE | `/auth/me/` | Usuario y perfil · editar · borrar la cuenta (pide la contraseña) |
+| GET | `/auth/me/export/` | Descarga todos los datos del usuario en JSON |
 | GET · POST | `/groups/` | Mis grupos · crear grupo |
 | GET · PATCH | `/groups/{id}/` | Detalle · editar (solo el administrador) |
 | POST | `/groups/{id}/invite-code/` | Código nuevo (administrador, antes de iniciar) |
@@ -151,6 +153,13 @@ Versionada en `/api/v1/`. Las rutas salvo `auth/register/`, `auth/login/` y `aut
 | GET | `/dashboard/` | Próximo pago y cobro, y totales |
 
 Los permisos se validan siempre en Django: quien no pertenece a un grupo recibe 404 (no se pueden sondear ids), y las reglas de negocio responden `{"detail": "...", "code": "..."}` con 400, 403 o 409.
+
+## Privacidad y accesibilidad
+
+- **Sin cookies ni rastreo.** La app no usa cookies, analítica ni recursos de terceros (las fuentes van incluidas), así que no necesita banner de cookies. Solo guarda en el navegador la sesión (`pasanaku-tokens`) y el tema (`pasanaku-theme`), que son imprescindibles o elegidos por la persona. **Si algún día añades analítica o publicidad, hará falta un aviso de consentimiento previo.**
+- **Política de privacidad** en `/privacy`, que hay que aceptar al registrarse (se guarda la fecha). Es una plantilla para un proyecto personal: revísala con un profesional si el uso crece.
+- **Derechos RGPD** desde «Mi cuenta» (`/account`): descargar todos los datos (art. 15 y 20), corregir el nombre y el teléfono (art. 16) y borrar la cuenta (art. 17). Borrar anonimiza la cuenta («Usuario eliminado») y conserva las rondas y aportes de los grupos sin identidad, porque también son de los demás participantes. No se puede borrar mientras se participe en un pasanaku sin terminar.
+- **Accesibilidad:** revisada con `axe-core` (WCAG 2.2 AA y buenas prácticas) en todas las pantallas, en tema claro y oscuro y en móvil, sin violaciones; todos los pares de colores de la paleta cumplen contraste AA.
 
 ## Diseño
 

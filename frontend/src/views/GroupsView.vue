@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { GroupStatus } from '@/api/types'
 import EmptyState from '@/components/EmptyState.vue'
 import GroupCard from '@/components/GroupCard.vue'
@@ -9,12 +10,19 @@ import { useGroupsStore } from '@/stores/groups'
 import { useUiStore } from '@/stores/ui'
 import { errorMessage } from '@/utils/errors'
 
+const route = useRoute()
+const router = useRouter()
 const groups = useGroupsStore()
 const ui = useUiStore()
 const loading = ref(!groups.listLoaded)
-const filter = ref<'all' | GroupStatus>('all')
+type Filter = 'all' | GroupStatus
+/** The status filter lives in the URL (?estado=), so it survives a reload and can be shared. */
+const filter = computed<Filter>({
+  get: () => (['activo', 'borrador', 'finalizado', 'cancelado'].includes(route.query.estado as string) ? (route.query.estado as GroupStatus) : 'all'),
+  set: (value) => void router.replace({ query: value === 'all' ? {} : { estado: value } }),
+})
 
-const FILTERS: { value: 'all' | GroupStatus; label: string }[] = [
+const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'Todos' },
   { value: 'activo', label: 'En marcha' },
   { value: 'borrador', label: 'Sin iniciar' },
@@ -62,8 +70,14 @@ onMounted(async () => {
       </button>
     </div>
 
-    <div v-if="loading" class="mt-6 grid gap-4 sm:grid-cols-2"><SkeletonCard v-for="n in 4" :key="n" /></div>
-    <div v-else-if="visible.length" class="mt-6 grid gap-4 sm:grid-cols-2"><GroupCard v-for="g in visible" :key="g.id" :group="g" /></div>
+    <div v-if="loading" class="mt-6 grid gap-4 sm:grid-cols-2">
+      <p class="sr-only" role="status">Cargando tus pasanakus…</p>
+      <SkeletonCard v-for="n in 4" :key="n" />
+    </div>
+    <section v-else-if="visible.length" class="mt-6" aria-labelledby="list-title">
+      <h2 id="list-title" class="sr-only">Tus pasanakus</h2>
+      <div class="grid gap-4 sm:grid-cols-2"><GroupCard v-for="g in visible" :key="g.id" :group="g" /></div>
+    </section>
     <div v-else class="mt-6">
       <EmptyState
         :title="groups.list.length ? 'No hay grupos con ese estado' : 'Aquí aparecerán tus pasanakus'"

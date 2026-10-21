@@ -6,6 +6,7 @@ import FormField from '@/components/FormField.vue'
 import { useGroupsStore } from '@/stores/groups'
 import { useUiStore } from '@/stores/ui'
 import { errorMessage } from '@/utils/errors'
+import { focusFirstError } from '@/utils/focus'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,7 +22,7 @@ async function submit() {
   formError.value = ''
   const parsed = joinSchema.safeParse(form)
   errors.value = parsed.success ? {} : fieldErrors(parsed.error)
-  if (!parsed.success) return
+  if (!parsed.success) return focusFirstError(errors.value)
   busy.value = true
   try {
     const group = await groups.join(parsed.data.code)
@@ -46,6 +47,7 @@ async function submit() {
         <input
           id="code"
           v-model="form.code"
+          name="invite-code"
           class="input input-bordered w-full min-h-12 text-lg font-bold uppercase tracking-widest"
           :class="{ 'input-error': invalid }"
           autocomplete="off"
@@ -58,7 +60,7 @@ async function submit() {
       </FormField>
       <button type="submit" class="btn btn-primary w-full min-h-12" :disabled="busy">
         <span v-if="busy" class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-        Unirme al grupo
+        {{ busy ? 'Comprobando el código…' : 'Unirme al grupo' }}
       </button>
     </form>
   </div>

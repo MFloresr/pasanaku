@@ -6,6 +6,7 @@ import AuthLayout from '@/components/AuthLayout.vue'
 import FormField from '@/components/FormField.vue'
 import { useAuthStore } from '@/stores/auth'
 import { errorMessage } from '@/utils/errors'
+import { focusFirstError } from '@/utils/focus'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -20,7 +21,7 @@ async function submit() {
   formError.value = ''
   const parsed = loginSchema.safeParse(form)
   errors.value = parsed.success ? {} : fieldErrors(parsed.error)
-  if (!parsed.success) return
+  if (!parsed.success) return focusFirstError(errors.value)
   busy.value = true
   try {
     await auth.login(parsed.data.login, parsed.data.password)
@@ -39,14 +40,14 @@ async function submit() {
     <form novalidate @submit.prevent="submit">
       <div v-if="formError" class="alert alert-error mb-4" role="alert">{{ formError }}</div>
       <FormField id="login" label="Correo o usuario" :error="errors.login" v-slot="{ describedBy, invalid }">
-        <input id="login" v-model="form.login" class="input input-bordered w-full min-h-11" :class="{ 'input-error': invalid }" autocomplete="username" autocapitalize="none" :aria-invalid="invalid" :aria-describedby="describedBy" />
+        <input id="login" v-model="form.login" name="login" spellcheck="false" class="input input-bordered w-full min-h-11" :class="{ 'input-error': invalid }" autocomplete="username" autocapitalize="none" :aria-invalid="invalid" :aria-describedby="describedBy" />
       </FormField>
       <FormField id="password" label="Contraseña" :error="errors.password" v-slot="{ describedBy, invalid }">
-        <input id="password" v-model="form.password" type="password" class="input input-bordered w-full min-h-11" :class="{ 'input-error': invalid }" autocomplete="current-password" :aria-invalid="invalid" :aria-describedby="describedBy" />
+        <input id="password" v-model="form.password" name="password" type="password" class="input input-bordered w-full min-h-11" :class="{ 'input-error': invalid }" autocomplete="current-password" :aria-invalid="invalid" :aria-describedby="describedBy" />
       </FormField>
       <button type="submit" class="btn btn-primary mt-2 w-full min-h-12" :disabled="busy">
         <span v-if="busy" class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-        Entrar
+        {{ busy ? 'Entrando…' : 'Entrar' }}
       </button>
     </form>
     <template #footer>

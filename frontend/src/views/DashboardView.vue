@@ -38,14 +38,17 @@ onMounted(async () => {
     <h1 class="text-3xl font-bold">Hola, {{ auth.user?.display_name }}</h1>
     <p class="mt-1 text-base-content/70">Esto es lo que tienes en tus pasanakus.</p>
 
-    <div v-if="loading" class="mt-6 grid gap-4 sm:grid-cols-2"><SkeletonCard v-for="n in 4" :key="n" /></div>
+    <div v-if="loading" class="mt-6 grid gap-4 sm:grid-cols-2">
+      <p class="sr-only" role="status">Cargando tu resumen…</p>
+      <SkeletonCard v-for="n in 4" :key="n" />
+    </div>
 
     <template v-else-if="data">
       <div class="mt-6 grid gap-4 sm:grid-cols-2">
         <section class="rounded-[20px] border border-base-300 bg-base-100 p-5" aria-labelledby="next-pay">
           <h2 id="next-pay" class="flex items-center gap-2 text-lg font-bold"><Icon name="clock" /> Tu próximo aporte</h2>
           <template v-if="data.next_payment">
-            <p class="mt-3 font-display text-3xl font-extrabold text-primary">{{ formatAmount(data.next_payment.amount, data.next_payment.group.currency) }}</p>
+            <p class="num mt-3 font-display text-3xl font-extrabold text-primary">{{ formatAmount(data.next_payment.amount, data.next_payment.group.currency) }}</p>
             <p class="mt-1">{{ data.next_payment.group.name }} · ronda {{ data.next_payment.round_number }}</p>
             <p class="text-sm" :class="data.next_payment.status === 'retrasado' ? 'font-semibold text-error' : 'text-base-content/70'">
               {{ data.next_payment.status === 'retrasado' ? 'Retrasado: debía registrarse el ' : 'Fecha prevista: ' }}{{ formatDate(data.next_payment.due_date) }}
@@ -58,7 +61,7 @@ onMounted(async () => {
         <section class="rounded-[20px] border border-base-300 bg-base-100 p-5" aria-labelledby="next-collect">
           <h2 id="next-collect" class="flex items-center gap-2 text-lg font-bold"><Icon name="star" /> Tu próximo cobro</h2>
           <template v-if="data.next_collection">
-            <p class="mt-3 font-display text-3xl font-extrabold text-accent">{{ formatAmount(data.next_collection.amount, data.next_collection.group.currency) }}</p>
+            <p class="num mt-3 font-display text-3xl font-extrabold text-accent">{{ formatAmount(data.next_collection.amount, data.next_collection.group.currency) }}</p>
             <p class="mt-1">{{ data.next_collection.group.name }} · ronda {{ data.next_collection.round_number }}</p>
             <p class="text-sm text-base-content/70">Fecha prevista: {{ formatDate(data.next_collection.date) }}</p>
             <RouterLink :to="{ name: 'group', params: { id: data.next_collection.group.id } }" class="btn btn-outline mt-4 min-h-11">Ver el grupo</RouterLink>
@@ -76,14 +79,14 @@ onMounted(async () => {
           <dl class="mt-1 grid grid-cols-2 gap-3">
             <div>
               <dt class="text-sm text-base-content/70">Aportado</dt>
-              <dd class="font-display text-2xl font-bold">{{ formatAmount(data.total_contributed) }}</dd>
+              <dd class="num font-display text-2xl font-bold">{{ formatAmount(data.total_contributed) }}</dd>
             </div>
             <div>
               <dt class="text-sm text-base-content/70">Recibido</dt>
-              <dd class="font-display text-2xl font-bold">{{ formatAmount(data.total_received) }}</dd>
+              <dd class="num font-display text-2xl font-bold">{{ formatAmount(data.total_received) }}</dd>
             </div>
           </dl>
-          <p class="mt-2 text-xs text-base-content/60">Son los aportes marcados como pagados en la app, en la moneda de cada grupo.</p>
+          <p class="mt-2 text-xs text-base-content/70">Son los aportes marcados como pagados en la app, en la moneda de cada grupo.</p>
         </section>
       </div>
 

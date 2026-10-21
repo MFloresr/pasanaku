@@ -1,6 +1,7 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
+import { sessionHooks } from './api/http'
 import { router } from './router'
 import { useAuthStore } from './stores/auth'
 import './style.css'
@@ -9,12 +10,13 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 
-// When the session expires anywhere, go back to the login screen.
-const auth = useAuthStore()
-auth.$subscribe(() => {
-  if (auth.loaded && !auth.isLoggedIn && !router.currentRoute.value.meta.public) {
-    router.push({ name: 'login', query: { next: router.currentRoute.value.fullPath } })
-  }
-})
+// When the session expires while using the app, go back to the login screen (and come back to the same page after).
+useAuthStore() // creating the store registers its session hook
+const clearSession = sessionHooks.onExpired
+sessionHooks.onExpired = () => {
+  clearSession()
+  const current = router.currentRoute.value
+  if (!current.meta.public && !current.meta.open) router.push({ name: 'login', query: { next: current.fullPath } })
+}
 
 app.mount('#app')

@@ -2,7 +2,7 @@ import pytest
 
 from .conftest import PASSWORD, make_user
 
-REGISTER = {"username": "carla", "email": "carla@example.com", "password": PASSWORD}
+REGISTER = {"username": "carla", "email": "carla@example.com", "password": PASSWORD, "accept_privacy": True}
 
 
 def test_register_creates_user_and_profile(anon):

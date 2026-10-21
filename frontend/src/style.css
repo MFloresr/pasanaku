@@ -84,6 +84,24 @@
   html {
     font-family: var(--font-sans);
     -webkit-text-size-adjust: 100%;
+    /* sticky header and bottom bar must never cover the element that receives focus */
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 6rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  a,
+  summary,
+  input,
+  select,
+  label {
+    touch-action: manipulation;
+  }
+  dialog {
+    overscroll-behavior: contain;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
   }
   h1,
   h2,

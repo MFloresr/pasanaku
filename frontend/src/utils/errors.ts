@@ -23,6 +23,7 @@ export function apiFieldErrors(error: unknown): Record<string, string> {
   const data = error.response.data as Record<string, unknown> | undefined
   const out: Record<string, string> = {}
   for (const [key, value] of Object.entries(data ?? {})) {
+    if (key === 'non_field_errors' || key === 'detail') continue // those are form-level messages, not tied to a field
     if (Array.isArray(value) && typeof value[0] === 'string') out[key] = value[0]
   }
   return out

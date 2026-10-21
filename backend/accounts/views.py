@@ -1,8 +1,9 @@
-from rest_framework import generics, permissions, status
+from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from . import services
 from .models import Profile
 from .serializers import LoginSerializer, MeUpdateSerializer, RegisterSerializer, UserSerializer
 
@@ -25,6 +26,10 @@ class LoginView(TokenObtainPairView):
     throttle_scope = "auth"
 
 
+class PasswordSerializer(serializers.Serializer):
+    password = serializers.CharField()
+
+
 class MeView(APIView):
     def get(self, request):
         Profile.objects.get_or_create(user=request.user)
@@ -35,3 +40,19 @@ class MeView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.update(request.user, serializer.validated_data)
         return Response(UserSerializer(request.user).data)
+
+    def delete(self, request):
+        """Deletes (anonymises) the account. Needs the password."""
+        serializer = PasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.delete_account(request.user, serializer.validated_data["password"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ExportView(APIView):
+    """Everything we hold about the user, as JSON (GDPR art. 15 and 20)."""
+
+    def get(self, request):
+        response = Response(services.export_user_data(request.user))
+        response["Content-Disposition"] = 'attachment; filename="pasanaku-mis-datos.json"'
+        return response

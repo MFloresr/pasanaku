@@ -39,10 +39,15 @@ describe('joinSchema', () => {
 })
 
 describe('auth schemas', () => {
+  const valid = { username: 'ana', email: 'ana@example.com', password: '12345678', accept_privacy: true as const }
   it('requires a valid email and a password of 8+ characters to register', () => {
-    expect(registerSchema.safeParse({ username: 'ana', email: 'ana@example.com', password: '12345678' }).success).toBe(true)
-    expect(registerSchema.safeParse({ username: 'ana', email: 'no', password: '12345678' }).success).toBe(false)
-    expect(registerSchema.safeParse({ username: 'ana', email: 'ana@example.com', password: '123' }).success).toBe(false)
+    expect(registerSchema.safeParse(valid).success).toBe(true)
+    expect(registerSchema.safeParse({ ...valid, email: 'no' }).success).toBe(false)
+    expect(registerSchema.safeParse({ ...valid, password: '123' }).success).toBe(false)
+  })
+  it('does not let anyone register without accepting the privacy policy', () => {
+    expect(registerSchema.safeParse({ ...valid, accept_privacy: false }).success).toBe(false)
+    expect(registerSchema.safeParse({ username: 'ana', email: 'ana@example.com', password: '12345678' }).success).toBe(false)
   })
   it('needs both fields to log in', () => {
     expect(loginSchema.safeParse({ login: '', password: '' }).success).toBe(false)

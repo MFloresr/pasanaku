@@ -2,6 +2,8 @@ import re
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -60,10 +62,11 @@ class MeUpdateSerializer(serializers.Serializer):
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, style={"input_type": "password"})
+    accept_privacy = serializers.BooleanField(write_only=True)
 
     class Meta:
         model = User
-        fields = ["username", "email", "first_name", "password"]
+        fields = ["username", "email", "first_name", "password", "accept_privacy"]
         extra_kwargs = {"email": {"required": True}, "first_name": {"required": False}}
 
     def validate_username(self, value):
@@ -76,13 +79,22 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Ya existe una cuenta con ese correo.")
         return value.lower()
 
+    def validate_accept_privacy(self, value):
+        if value is not True:
+            raise serializers.ValidationError("Para crear la cuenta tienes que aceptar la política de privacidad.")
+        return value
+
     def validate(self, attrs):
-        validate_password(attrs["password"], User(username=attrs.get("username", ""), email=attrs.get("email", "")))
+        try:
+            validate_password(attrs["password"], User(username=attrs.get("username", ""), email=attrs.get("email", "")))
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({"password": list(error.messages)}) from None  # shown next to the field
         return attrs
 
     def create(self, validated):
+        validated.pop("accept_privacy")
         user = User.objects.create_user(**validated)
-        Profile.objects.create(user=user)
+        Profile.objects.create(user=user, privacy_accepted_at=timezone.now())
         return user
 
 

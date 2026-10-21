@@ -51,7 +51,7 @@ function logout() {
 
     <header class="sticky top-0 z-40 border-b border-base-300 bg-base-100/95 backdrop-blur">
       <div class="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4">
-        <RouterLink to="/dashboard" class="flex items-center gap-2 font-display text-xl font-extrabold text-primary" aria-label="Pasanaku, ir al inicio">
+        <RouterLink to="/dashboard" translate="no" class="flex items-center gap-2 font-display text-xl font-extrabold text-primary" aria-label="Pasanaku, ir al inicio">
           <img src="/favicon.svg" alt="" width="32" height="32" class="rounded-lg" />
           Pasanaku
         </RouterLink>
@@ -73,7 +73,11 @@ function logout() {
           <button type="button" class="btn btn-ghost min-h-11 min-w-11" :aria-label="dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'" @click="toggleTheme">
             <Icon :name="dark ? 'sun' : 'moon'" />
           </button>
-          <span class="hidden px-2 text-sm sm:inline">{{ auth.user?.display_name }}</span>
+          <RouterLink to="/account" class="btn btn-ghost min-h-11" active-class="bg-base-200 font-bold">
+            <Icon name="user" />
+            <span class="hidden sm:inline">{{ auth.user?.display_name }}</span>
+            <span class="sr-only sm:hidden">Mi cuenta</span>
+          </RouterLink>
           <button type="button" class="btn btn-ghost min-h-11" @click="logout">
             <Icon name="logout" />
             <span class="hidden sm:inline">Salir</span>
@@ -85,8 +89,9 @@ function logout() {
 
     <main id="contenido" tabindex="-1" class="mx-auto max-w-5xl px-4 pb-28 pt-6 outline-none md:pb-12">
       <slot />
-      <p class="mt-10 text-center text-sm text-base-content/60">
+      <p class="mt-10 text-center text-sm text-base-content/70">
         Pasanaku solo organiza turnos y aportes. El dinero se entrega fuera de la app.
+        <RouterLink to="/privacy" class="link ml-1">Privacidad</RouterLink>
       </p>
     </main>
 

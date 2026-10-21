@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import type { Contribution, ContributionStatus, Membership, OrderMode } from '@/api/types'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ContributionRow from '@/components/ContributionRow.vue'
@@ -19,6 +19,7 @@ import { FREQUENCY_LABEL, activityLabel, formatAmount, formatDate, formatDateTim
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
+const route = useRoute()
 const store = useGroupsStore()
 const ui = useUiStore()
 
@@ -28,7 +29,13 @@ const loading = ref(true)
 const notFound = ref(false)
 const busy = ref(false)
 const busyContribution = ref<number | null>(null)
-const tab = ref<'history' | 'people' | 'activity'>('history')
+type Tab = 'history' | 'people' | 'activity'
+const TABS: Tab[] = ['history', 'people', 'activity']
+/** The open section lives in the URL (?tab=), so it survives a reload and can be shared. */
+const tab = computed<Tab>({
+  get: () => (TABS.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'history'),
+  set: (value) => void router.replace({ query: { ...route.query, tab: value } }),
+})
 
 // --- Loading ---------------------------------------------------------------------------------
 
@@ -99,6 +106,14 @@ function move(index: number, delta: -1 | 1) {
   draftOrder.value = list
   orderDirty.value = true
 }
+
+// Leaving with an order that was moved but not saved loses it: ask first.
+onBeforeRouteLeave(() => (orderDirty.value ? window.confirm('Has cambiado el orden de cobro y no lo has guardado. ¿Salir sin guardarlo?') : true))
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  if (orderDirty.value) event.preventDefault()
+}
+onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
+onUnmounted(() => window.removeEventListener('beforeunload', warnBeforeUnload))
 
 // --- Start mode ------------------------------------------------------------------------------
 
@@ -208,7 +223,10 @@ async function toggleSelfPayment() {
   <div>
     <RouterLink to="/groups" class="btn btn-ghost -ml-3 min-h-11"><Icon name="back" /> Mis pasanakus</RouterLink>
 
-    <div v-if="loading && !group" class="mt-4 grid gap-4"><SkeletonCard v-for="n in 3" :key="n" /></div>
+    <div v-if="loading && !group" class="mt-4 grid gap-4">
+      <p class="sr-only" role="status">Cargando el pasanaku…</p>
+      <SkeletonCard v-for="n in 3" :key="n" />
+    </div>
 
     <EmptyState v-else-if="notFound || !group" title="No encontramos este pasanaku" text="Puede que no participes en él o que el enlace no sea correcto.">
       <RouterLink to="/groups" class="btn btn-primary min-h-11">Ir a mis pasanakus</RouterLink>
@@ -217,7 +235,7 @@ async function toggleSelfPayment() {
     <template v-else>
       <header class="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
-          <h1 class="text-3xl font-bold">{{ group.name }}</h1>
+          <h1 class="break-words text-3xl font-bold">{{ group.name }}</h1>
           <p v-if="group.description" class="mt-1 text-base-content/80">{{ group.description }}</p>
         </div>
         <StatusBadge kind="group" :status="group.status" />
@@ -226,12 +244,12 @@ async function toggleSelfPayment() {
       <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div class="rounded-[14px] border border-base-300 bg-base-100 p-3">
           <dt class="text-sm text-base-content/70">Aporte por ronda</dt>
-          <dd class="font-display text-xl font-bold text-primary">{{ formatAmount(group.amount, group.currency) }}</dd>
+          <dd class="num font-display text-xl font-bold text-primary">{{ formatAmount(group.amount, group.currency) }}</dd>
         </div>
         <div class="rounded-[14px] border border-base-300 bg-base-100 p-3">
           <dt class="text-sm text-base-content/70">Frecuencia</dt>
           <dd class="font-semibold capitalize">{{ group.frequency }}</dd>
-          <dd class="text-xs text-base-content/60">{{ FREQUENCY_LABEL[group.frequency] }}</dd>
+          <dd class="text-xs text-base-content/70">{{ FREQUENCY_LABEL[group.frequency] }}</dd>
         </div>
         <div class="rounded-[14px] border border-base-300 bg-base-100 p-3">
           <dt class="text-sm text-base-content/70">Participantes</dt>
@@ -344,18 +362,15 @@ async function toggleSelfPayment() {
           </span>
         </label>
 
-        <div class="mt-8" role="tablist" aria-label="Más información del grupo">
+        <div class="mt-8" role="group" aria-label="Más información del grupo">
           <div class="flex gap-1 overflow-x-auto border-b border-base-300">
             <button
               v-for="t in [{ id: 'history', label: 'Historial de rondas', icon: 'repeat' }, { id: 'people', label: 'Participantes', icon: 'users' }, { id: 'activity', label: 'Actividad', icon: 'list' }] as const"
-              :id="`tab-${t.id}`"
               :key="t.id"
               type="button"
-              role="tab"
               class="btn btn-ghost min-h-12 shrink-0 rounded-b-none border-b-2"
               :class="tab === t.id ? 'border-primary font-bold text-primary' : 'border-transparent'"
-              :aria-selected="tab === t.id"
-              :aria-controls="`panel-${t.id}`"
+              :aria-pressed="tab === t.id"
               @click="tab = t.id"
             >
               <Icon :name="t.icon" :size="18" /> {{ t.label }}
@@ -363,7 +378,8 @@ async function toggleSelfPayment() {
           </div>
         </div>
 
-        <div v-show="tab === 'history'" id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="mt-4 grid gap-3">
+        <section v-show="tab === 'history'" aria-labelledby="h-history" class="mt-4 grid gap-3">
+          <h2 id="h-history" class="sr-only">Historial de rondas</h2>
           <RoundCard v-for="r in rounds" :key="r.id" :round="r" :currency="group.currency">
             <details class="mt-3">
               <summary class="min-h-11 font-medium text-primary">Ver aportes de la ronda {{ r.number }}</summary>
@@ -375,24 +391,26 @@ async function toggleSelfPayment() {
               </ul>
             </details>
           </RoundCard>
-        </div>
+        </section>
 
-        <div v-show="tab === 'people'" id="panel-people" role="tabpanel" aria-labelledby="tab-people" class="mt-4 rounded-[20px] border border-base-300 bg-base-100 p-5">
+        <section v-show="tab === 'people'" aria-labelledby="h-people" class="mt-4 rounded-[20px] border border-base-300 bg-base-100 p-5">
+          <h2 id="h-people" class="sr-only">Participantes</h2>
           <ParticipantList :members="sortedMembers" :admin-id="group.admin.id" :my-membership-id="group.my_membership_id" :current-beneficiary-id="round?.beneficiary.id ?? null" :collected-ids="collectedIds" />
-        </div>
+        </section>
 
-        <div v-show="tab === 'activity'" id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" class="mt-4 rounded-[20px] border border-base-300 bg-base-100 p-5">
+        <section v-show="tab === 'activity'" aria-labelledby="h-activity" class="mt-4 rounded-[20px] border border-base-300 bg-base-100 p-5">
+          <h2 id="h-activity" class="sr-only">Actividad</h2>
           <ol v-if="store.activity.length" class="divide-y divide-base-300">
             <li v-for="a in store.activity" :key="a.id" class="py-3">
               <p>
                 <strong>{{ a.user?.display_name ?? 'Alguien' }}</strong> {{ activityLabel(a.action) }}
                 <span v-if="a.detail" class="text-base-content/70"> · {{ a.detail }}</span>
               </p>
-              <p class="text-sm text-base-content/60">{{ formatDateTime(a.created_at) }}</p>
+              <p class="text-sm text-base-content/70">{{ formatDateTime(a.created_at) }}</p>
             </li>
           </ol>
           <p v-else class="text-base-content/70">Todavía no hay actividad registrada.</p>
-        </div>
+        </section>
       </template>
 
       <ConfirmDialog
