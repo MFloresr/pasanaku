@@ -9,3 +9,4 @@ dist/
 staticfiles/
 .pytest_cache/
 *.log
+.env.production.local
