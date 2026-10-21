@@ -1,11 +1,15 @@
 """Django settings for Pasanaku. Everything sensitive comes from the environment (see .env.example)."""
 
+import os
 from datetime import timedelta
 from pathlib import Path
 
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Vercel sets VERCEL=1 at build and run time
+ON_VERCEL = bool(os.environ.get("VERCEL"))
 
 env = environ.Env(
     DEBUG=(bool, False),
@@ -17,6 +21,18 @@ environ.Env.read_env(BASE_DIR / ".env")
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+
+if ON_VERCEL:
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, ".vercel.app"]
+    # Vercel ends the HTTPS and forwards the request to the function
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+if not DEBUG:
+    # Real deployment: cookies (admin session, CSRF) only over HTTPS, and browsers are told to keep using HTTPS
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -33,6 +49,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # serves the admin panel's CSS/JS (there is no web server in front)
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -62,6 +79,7 @@ TEMPLATES = [
 
 # PostgreSQL in development (docker compose up -d db); the connection string lives in DATABASE_URL.
 DATABASES = {"default": env.db("DATABASE_URL")}
+DATABASES["default"]["CONN_MAX_AGE"] = 0  # serverless: no connection is kept between requests (the pooler has a client limit)
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -78,6 +96,7 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+WHITENOISE_USE_FINDERS = True  # serve straight from the apps' static folders: no collectstatic step in the deployment
 
 # CORS only for the frontend origin
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
