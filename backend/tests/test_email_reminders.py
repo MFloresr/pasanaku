@@ -174,3 +174,11 @@ def test_a_group_name_with_line_breaks_cannot_inject_headers(running, mailoutbox
     Group.objects.filter(pk=running.pk).update(name="Oficina\nBcc: otro@example.com")
     run(DUE - timedelta(days=2))
     assert all("\n" not in m.subject and not m.bcc for m in mailoutbox)
+
+
+def test_in_production_without_smtp_nothing_is_marked_as_sent(running, settings, mailoutbox):
+    settings.DEBUG = False
+    settings.EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+    stats = run(DUE - timedelta(days=2))
+    assert stats["disabled"] == 5 and stats["emails_sent"] == 0 and EmailLog.objects.count() == 0
+    assert Notification.objects.filter(type="payment_due").count() == 4  # the in-app notices still work

@@ -31,9 +31,11 @@ def display(user) -> str:
 
 
 def send_once(kind: str, recipient, key: str, subject: str, template: str, context: dict, group: Group | None = None, round_: Round | None = None) -> str:
-    """Returns "sent", "duplicate", "no_email" or "failed"."""
+    """Returns "sent", "duplicate", "no_email", "disabled" (no SMTP in production) or "failed"."""
     if not recipient.email:
         return "no_email"
+    if not settings.DEBUG and settings.EMAIL_BACKEND.endswith("console.EmailBackend"):
+        return "disabled"  # production without SMTP: do not pretend the mail went out (and do not log it as sent)
     try:
         with transaction.atomic():
             log = EmailLog.objects.create(recipient=recipient, group=group, round=round_, kind=kind, dedupe_key=key)

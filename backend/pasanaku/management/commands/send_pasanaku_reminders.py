@@ -23,6 +23,8 @@ class Command(BaseCommand):
         if dry_run:
             self.stdout.write(self.style.WARNING(f"Simulación: se enviarían {stats['would_send']} avisos."))
             return
+        if stats["disabled"]:
+            self.stdout.write(self.style.WARNING("Los correos están desactivados: falta EMAIL_HOST (SMTP). Los avisos de la app sí se han creado."))
         self.stdout.write(
             self.style.SUCCESS(
                 f"{stats['emails_sent']} correos enviados, {stats['notifications']} avisos nuevos en la app, "

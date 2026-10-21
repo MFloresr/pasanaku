@@ -27,7 +27,7 @@ def pending_contributions():
 
 def send_pasanaku_reminders(today: date | None = None, dry_run: bool = False) -> dict:
     today = today or timezone.localdate()
-    stats = {"emails_sent": 0, "emails_skipped": 0, "no_email": 0, "failed": 0, "notifications": 0, "would_send": 0}
+    stats = {"emails_sent": 0, "emails_skipped": 0, "no_email": 0, "disabled": 0, "failed": 0, "notifications": 0, "would_send": 0}
 
     def count(result: str) -> None:
         stats[{"sent": "emails_sent", "duplicate": "emails_skipped"}.get(result, result)] += 1
