@@ -20,6 +20,7 @@ export const router = createRouter({
     { path: '/groups', name: 'groups', component: () => import('@/views/GroupsView.vue'), meta: { title: 'Mis pasanakus' } },
     { path: '/groups/new', name: 'group-new', component: () => import('@/views/NewGroupView.vue'), meta: { title: 'Nuevo pasanaku' } },
     { path: '/groups/:id', name: 'group', component: () => import('@/views/GroupDetailView.vue'), props: true, meta: { title: 'Pasanaku' } },
+    { path: '/notifications', name: 'notifications', component: () => import('@/views/NotificationsView.vue'), meta: { title: 'Notificaciones' } },
     { path: '/privacy', name: 'privacy', component: () => import('@/views/PrivacyView.vue'), meta: { open: true, title: 'Política de privacidad' } },
     { path: '/account', name: 'account', component: () => import('@/views/AccountView.vue'), meta: { title: 'Mi cuenta' } },
     { path: '/join', name: 'join', component: () => import('@/views/JoinView.vue'), meta: { title: 'Unirse a un pasanaku' } },

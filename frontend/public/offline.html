@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#232A6B" />
+    <title>Sin conexión · Pasanaku</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; font-family: system-ui, sans-serif; background: #f5f6fa; color: #1b2040; }
+      main { max-width: 26rem; text-align: center; }
+      img { width: 72px; height: 72px; border-radius: 18px; }
+      h1 { font-size: 1.6rem; margin: 1rem 0 .5rem; color: #232a6b; }
+      p { line-height: 1.5; margin: 0 0 1.25rem; }
+      button { font: inherit; font-weight: 700; min-height: 48px; padding: 0 1.5rem; border: 0; border-radius: 12px; background: #d6246e; color: #fff; cursor: pointer; }
+      button:focus-visible { outline: 3px solid #232a6b; outline-offset: 3px; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #0f1226; color: #e8eaf6; }
+        h1 { color: #c9cffc; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icon-192.png" alt="" width="72" height="72" />
+      <h1>No hay conexión</h1>
+      <p>Pasanaku necesita internet para mostrarte tus grupos y aportes. Por tu privacidad no guardamos esos datos en el dispositivo. Comprueba tu conexión y vuelve a intentarlo.</p>
+      <button type="button" onclick="location.reload()">Reintentar</button>
+    </main>
+  </body>
+</html>

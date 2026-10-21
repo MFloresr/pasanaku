@@ -4,6 +4,8 @@ import App from './App.vue'
 import { sessionHooks } from './api/http'
 import { router } from './router'
 import { useAuthStore } from './stores/auth'
+import { listenForInstall } from './pwa/install'
+import { startServiceWorker } from './pwa/register'
 import './style.css'
 
 const app = createApp(App)
@@ -20,3 +22,6 @@ sessionHooks.onExpired = () => {
 }
 
 app.mount('#app')
+
+listenForInstall()
+startServiceWorker()

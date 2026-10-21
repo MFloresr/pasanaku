@@ -111,6 +111,27 @@ export interface Dashboard {
   total_received: string
 }
 
+export type NotificationType = 'payment_due' | 'payment_late' | 'payment_received' | 'round_closed' | 'turn_assigned' | 'group_started'
+
+export interface AppNotification {
+  id: number
+  type: NotificationType
+  title: string
+  message: string
+  group: number | null
+  round: number | null
+  is_read: boolean
+  created_at: string
+  read_at: string | null
+}
+
+export interface Page<T> {
+  count: number
+  next: string | null
+  previous: string | null
+  results: T[]
+}
+
 export interface PushDevice {
   id: number
   endpoint: string

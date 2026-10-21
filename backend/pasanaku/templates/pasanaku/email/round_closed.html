@@ -1,0 +1,10 @@
+{% extends "pasanaku/email/base.html" %}
+{% block content %}
+<p style="margin:0 0 12px;">La ronda {{ round.number }} de <strong>{{ group.name }}</strong> se ha cerrado.</p>
+<ul style="margin:0;padding-left:20px;">
+  <li>Ha cobrado: <strong>{{ beneficiary }}</strong></li>
+  <li>Total de la ronda: <strong>{{ total }}</strong></li>
+  <li>Aporte por ronda: <strong>{{ amount }}</strong></li>
+  <li>Cierre: <strong>{{ closed_on|date:"d/m/Y" }}</strong></li>
+</ul>
+{% endblock %}

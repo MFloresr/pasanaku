@@ -62,8 +62,15 @@ async function refreshAccessToken(): Promise<string> {
   return data.access
 }
 
+/** Fired after any successful change, so things like the notification counter can refresh. */
+export const MUTATED_EVENT = 'pasanaku:mutated'
+
 http.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = (response.config.method ?? 'get').toLowerCase()
+    if (method !== 'get' && !response.config.url?.startsWith('/notifications/')) window.dispatchEvent(new Event(MUTATED_EVENT))
+    return response
+  },
   async (error: AxiosError) => {
     const original = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined
     const isAuthCall = original?.url?.includes('/auth/login/') || original?.url?.includes('/auth/register/')

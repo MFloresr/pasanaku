@@ -1,0 +1,10 @@
+{% extends "pasanaku/email/base.html" %}
+{% block content %}
+<p style="margin:0 0 12px;">Tu aporte en <strong>{{ group.name }}</strong> lleva <strong>{{ days_late }} {{ days_word }}</strong> de retraso.</p>
+<ul style="margin:0;padding-left:20px;">
+  <li>Importe: <strong>{{ amount }}</strong></li>
+  <li>Fecha límite: <strong>{{ due_date|date:"d/m/Y" }}</strong> (ronda {{ round.number }})</li>
+  <li>Cobra esta ronda: <strong>{{ beneficiary }}</strong></li>
+  {% if fee %}<li>Multa acumulada: <strong>{{ fee }}</strong></li>{% endif %}
+</ul>
+{% endblock %}

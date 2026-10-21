@@ -1,0 +1,10 @@
+Hola {{ name }},
+
+La ronda {{ round.number }} de «{{ group.name }}» se ha cerrado.
+
+- Ha cobrado: {{ beneficiary }}
+- Total de la ronda: {{ total }}
+- Aporte por ronda: {{ amount }}
+- Cierre: {{ closed_on|date:"d/m/Y" }}
+
+Abrir en Pasanaku: {{ app_url }}

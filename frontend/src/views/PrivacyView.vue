@@ -42,6 +42,7 @@ const contact = import.meta.env.VITE_CONTACT_EMAIL as string | undefined
             <li><strong>Un registro de actividad</strong> de cada grupo, con usuario y fecha, para que todos los participantes puedan ver qué ha pasado.</li>
             <li><strong>Las multas por retraso</strong> que se hayan calculado en tus aportes, según las reglas de cada grupo, y si el administrador las dio por cobradas o las perdonó.</li>
             <li><strong>Si activas los recordatorios en un móvil:</strong> la dirección del servicio de notificaciones de ese navegador y las claves de cifrado que permiten enviarle avisos. Solo sirven para eso y se borran al desactivar los recordatorios, al cerrar sesión o al borrar tu cuenta.</li>
+            <li><strong>Tus notificaciones:</strong> los avisos de la campana (pagos, turnos, rondas) y si los has leído, y un registro de los correos de recordatorio que te hemos enviado, para no repetirlos. Los correos van a la dirección de tu cuenta, solo con información de tus grupos, y solo los ve tu proveedor de correo y el nuestro.</li>
             <li><strong>La fecha en que aceptaste esta política.</strong></li>
           </ul>
           <p class="mt-2">
@@ -69,7 +70,7 @@ const contact = import.meta.env.VITE_CONTACT_EMAIL as string | undefined
             <li><code>pasanaku-theme</code>: el tema claro u oscuro que elijas.</li>
             <li><code>pasanaku-push-nudge</code>: que has dicho «ahora no» a la invitación de activar los recordatorios.</li>
           </ul>
-          <p class="mt-2">Si activas los recordatorios, el navegador también registra un pequeño programa de la propia app (<code>/sw.js</code>) que solo muestra las notificaciones; no guarda tus datos ni intercepta nada. Por ser estrictamente necesarios o elegidos por ti, no hace falta pedirte consentimiento para ello.</p>
+          <p class="mt-2">El navegador también registra un pequeño programa de la propia app (<code>/sw.js</code>) que permite instalarla y abrir una página de «sin conexión». Solo guarda en caché los archivos de la aplicación (código, estilos, fuentes e iconos); <strong>nunca guarda respuestas de la API ni tus datos</strong>. Si activas los recordatorios, también muestra las notificaciones. Por ser estrictamente necesarios o elegidos por ti, no hace falta pedirte consentimiento para ello.</p>
         </section>
 
         <section class="mt-6" aria-labelledby="p-cuanto">

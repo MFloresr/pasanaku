@@ -179,3 +179,59 @@ class ReminderLog(models.Model):
         ordering = ["-sent_on", "-id"]
         verbose_name = "recordatorio enviado"
         verbose_name_plural = "recordatorios enviados"
+
+
+class Notification(models.Model):
+    """What a person sees in the bell of the app. Created by `inbox.py`; `dedupe_key` makes each event appear only once."""
+
+    class Type(models.TextChoices):
+        PAYMENT_DUE = "payment_due", "Aporte próximo a vencer"
+        PAYMENT_LATE = "payment_late", "Aporte retrasado"
+        PAYMENT_RECEIVED = "payment_received", "Aporte registrado"
+        ROUND_CLOSED = "round_closed", "Ronda cerrada"
+        TURN_ASSIGNED = "turn_assigned", "Turno asignado"
+        GROUP_STARTED = "group_started", "Pasanaku iniciado"
+
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications", verbose_name="destinatario")
+    group = models.ForeignKey(Group, null=True, blank=True, on_delete=models.CASCADE, related_name="notifications", verbose_name="grupo")
+    round = models.ForeignKey(Round, null=True, blank=True, on_delete=models.CASCADE, related_name="notifications", verbose_name="ronda")
+    type = models.CharField("tipo", max_length=20, choices=Type.choices)
+    title = models.CharField("título", max_length=120)
+    message = models.CharField("mensaje", max_length=300)
+    dedupe_key = models.CharField("clave anti-duplicados", max_length=80)
+    is_read = models.BooleanField("leída", default=False)
+    created_at = models.DateTimeField("creada", auto_now_add=True)
+    read_at = models.DateTimeField("leída el", null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["recipient", "dedupe_key"], name="unique_notification_per_event")]
+        indexes = [models.Index(fields=["recipient", "is_read", "-created_at"])]
+        ordering = ["-created_at", "-id"]
+        verbose_name = "notificación"
+        verbose_name_plural = "notificaciones"
+
+    def __str__(self):
+        return f"{self.recipient} · {self.title}"
+
+
+class EmailLog(models.Model):
+    """Which e-mails were already sent, so a repeated run of the reminder command never writes twice."""
+
+    class Kind(models.TextChoices):
+        PAYMENT_DUE = "payment_due", "Recordatorio de pago"
+        PAYMENT_LATE = "payment_late", "Aporte retrasado"
+        TURN = "turn", "Turno de cobro"
+        ROUND_CLOSED = "round_closed", "Ronda cerrada"
+
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name="email_logs", verbose_name="destinatario")
+    group = models.ForeignKey(Group, null=True, blank=True, on_delete=models.CASCADE, related_name="email_logs", verbose_name="grupo")
+    round = models.ForeignKey(Round, null=True, blank=True, on_delete=models.CASCADE, related_name="email_logs", verbose_name="ronda")
+    kind = models.CharField("tipo", max_length=20, choices=Kind.choices)
+    dedupe_key = models.CharField("clave anti-duplicados", max_length=80)
+    sent_at = models.DateTimeField("enviado", auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["recipient", "dedupe_key"], name="unique_email_per_event")]
+        ordering = ["-sent_at", "-id"]
+        verbose_name = "correo enviado"
+        verbose_name_plural = "correos enviados"

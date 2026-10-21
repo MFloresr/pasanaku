@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .exceptions import BusinessRuleError
+from . import emails, inbox
 from .models import ActivityLog, Contribution, Group, Membership, Round
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I to avoid typos when sharing the code
@@ -177,6 +178,7 @@ def start_group(group: Group, user, order_mode: str = "random") -> Group:
     group.status = Group.Status.ACTIVE
     group.save(update_fields=["status"])
     log(group, user, "group_started", f"{len(members)} participantes, orden {'manual' if order_mode == 'manual' else 'aleatorio'}")
+    inbox.group_started(group, group.rounds.select_related("beneficiary__user"))
     return group
 
 
@@ -210,6 +212,8 @@ def close_round(round_: Round, user) -> Round:
         group.status = Group.Status.FINISHED
         group.save(update_fields=["status"])
         log(group, user, "group_finished")
+    inbox.round_closed(round_, next_round)
+    transaction.on_commit(lambda: emails.round_closed_notice(round_))  # after the commit, so a slow mail server never holds the transaction
     return round_
 
 
@@ -317,6 +321,8 @@ def update_contribution(contribution: Contribution, user, new_status: str) -> Co
     assess_fee(contribution, timezone.localdate(contribution.paid_at) if new_status == Contribution.Status.PAID else timezone.localdate())
     contribution.save(update_fields=["status", "paid_at", "recorded_by", "late_fee", "fee_status"])
     log(group, user, "contribution_updated", f"{contribution.membership.user.get_username()} · ronda {contribution.round.number} · {new_status}")
+    if new_status == Contribution.Status.PAID:
+        inbox.payment_recorded(contribution, user)
     return contribution
 
 

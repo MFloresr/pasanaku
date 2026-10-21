@@ -1,0 +1,11 @@
+Hola {{ name }},
+
+Tu aporte en «{{ group.name }}» vence {{ when }}.
+
+- Importe: {{ amount }}
+- Fecha límite: {{ due_date|date:"d/m/Y" }} (ronda {{ round.number }})
+- Cobra esta ronda: {{ beneficiary }}
+
+Abrir en Pasanaku: {{ app_url }}
+
+Pasanaku solo organiza turnos y aportes: el dinero se entrega fuera de la app.

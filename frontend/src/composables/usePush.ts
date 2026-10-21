@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { pushApi } from '@/api/endpoints'
+import { ensureRegistered } from '@/pwa/register'
 import { errorMessage } from '@/utils/errors'
 
 /**
@@ -25,8 +26,7 @@ const busy = ref(false)
 const error = ref('')
 
 async function registration(): Promise<ServiceWorkerRegistration> {
-  await navigator.serviceWorker.register('/sw.js')
-  return navigator.serviceWorker.ready
+  return ensureRegistered() // the same worker the PWA uses
 }
 
 export function usePush() {
@@ -100,7 +100,7 @@ export function usePush() {
   async function disableQuietly() {
     if (!supported() || state.value === 'unsupported') return
     try {
-      const reg = await navigator.serviceWorker.getRegistration('/sw.js')
+      const reg = await navigator.serviceWorker.getRegistration()
       const sub = await reg?.pushManager.getSubscription()
       if (sub) {
         await pushApi.unsubscribe(sub.endpoint).catch(() => {})

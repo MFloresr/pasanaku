@@ -1,0 +1,9 @@
+{% extends "pasanaku/email/base.html" %}
+{% block content %}
+<p style="margin:0 0 12px;">Es tu turno de cobro en <strong>{{ group.name }}</strong>: la ronda {{ round.number }} ya está en curso.</p>
+<ul style="margin:0;padding-left:20px;">
+  <li>Total previsto: <strong>{{ total }}</strong></li>
+  <li>Fecha de la ronda: <strong>{{ due_date|date:"d/m/Y" }}</strong></li>
+</ul>
+<p style="margin:12px 0 0;">Tus compañeros te entregarán su aporte fuera de la app; el administrador lo marcará aquí.</p>
+{% endblock %}

@@ -7,7 +7,7 @@ from django.contrib import admin, messages
 from django.utils import timezone
 
 from . import services
-from .models import ActivityLog, Contribution, Group, Membership, PushSubscription, ReminderLog, Round
+from .models import ActivityLog, Contribution, EmailLog, Group, Membership, Notification, PushSubscription, ReminderLog, Round
 from .notifications import push_enabled, send_push
 
 admin.site.site_header = "Pasanaku · administración"
@@ -179,4 +179,26 @@ class ActivityLogAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ["created_at", "recipient", "type", "title", "is_read"]
+    list_filter = ["type", "is_read"]
+    search_fields = ["recipient__username", "title", "message"]
+    readonly_fields = ["recipient", "group", "round", "type", "title", "message", "dedupe_key", "is_read", "created_at", "read_at"]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(EmailLog)
+class EmailLogAdmin(admin.ModelAdmin):
+    list_display = ["sent_at", "recipient", "kind", "group"]
+    list_filter = ["kind"]
+    search_fields = ["recipient__username", "group__name"]
+    readonly_fields = ["recipient", "group", "round", "kind", "dedupe_key", "sent_at"]
+
+    def has_add_permission(self, request):
         return False

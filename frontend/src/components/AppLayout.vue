@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useNotificationPolling } from '@/composables/useNotificationPolling'
 import { usePush } from '@/composables/usePush'
 import { useAuthStore } from '@/stores/auth'
+import { useNotificationsStore } from '@/stores/notifications'
 import Icon from './Icon.vue'
+import InstallPrompt from './InstallPrompt.vue'
+import NotificationBell from './NotificationBell.vue'
+import OfflineBanner from './OfflineBanner.vue'
 import ToastHost from './ToastHost.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
 const push = usePush()
+const notifications = useNotificationsStore()
+useNotificationPolling() // only exists while logged in: this layout is not shown otherwise
 
 const NAV = [
   { to: '/dashboard', label: 'Inicio', icon: 'home' },
@@ -44,6 +51,7 @@ function toggleTheme() {
 async function logout() {
   await push.disableQuietly() // a shared phone must not keep showing the reminders of whoever just left
   auth.logout()
+  notifications.reset()
   router.push({ name: 'login' })
 }
 </script>
@@ -51,6 +59,8 @@ async function logout() {
 <template>
   <div class="min-h-dvh bg-base-200">
     <a href="#contenido" class="btn btn-primary absolute left-2 top-2 z-[70] -translate-y-20 focus:translate-y-0">Saltar al contenido</a>
+
+    <OfflineBanner />
 
     <header class="sticky top-0 z-40 border-b border-base-300 bg-base-100/95 backdrop-blur">
       <div class="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4">
@@ -73,6 +83,7 @@ async function logout() {
         </nav>
 
         <div class="ml-auto flex items-center gap-1">
+          <NotificationBell />
           <button type="button" class="btn btn-ghost min-h-11 min-w-11" :aria-label="dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'" @click="toggleTheme">
             <Icon :name="dark ? 'sun' : 'moon'" />
           </button>
@@ -91,6 +102,7 @@ async function logout() {
     </header>
 
     <main id="contenido" tabindex="-1" class="mx-auto max-w-5xl px-4 pb-28 pt-6 outline-none md:pb-12">
+      <InstallPrompt />
       <slot />
       <p class="mt-10 text-center text-sm text-base-content/70">
         Pasanaku solo organiza turnos y aportes. El dinero se entrega fuera de la app.

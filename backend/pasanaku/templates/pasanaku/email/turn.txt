@@ -1,0 +1,10 @@
+Hola {{ name }},
+
+Es tu turno de cobro en «{{ group.name }}»: la ronda {{ round.number }} ya está en curso.
+
+- Total previsto: {{ total }}
+- Fecha de la ronda: {{ due_date|date:"d/m/Y" }}
+
+Tus compañeros te entregarán su aporte fuera de la app; el administrador lo marcará aquí.
+
+Abrir en Pasanaku: {{ app_url }}

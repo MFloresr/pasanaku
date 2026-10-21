@@ -1,5 +1,5 @@
 import { http, type Tokens } from './http'
-import type { ActivityEntry, Contribution, ContributionStatus, Dashboard, FeeStatus, Group, History, OrderMode, PushDevice, Round, User } from './types'
+import type { ActivityEntry, AppNotification, Page, Contribution, ContributionStatus, Dashboard, FeeStatus, Group, History, OrderMode, PushDevice, Round, User } from './types'
 
 export interface GroupPayload {
   name: string
@@ -16,13 +16,6 @@ export interface GroupPayload {
   late_fee_cap: string | null
   reminders_enabled: boolean
   reminder_days_before: number
-}
-
-export interface ExportFilters {
-  from?: string
-  to?: string
-  round_status?: string
-  contribution_status?: string
 }
 
 export interface ExportFilters {
@@ -69,12 +62,6 @@ export const groupsApi = {
     const response = await http.get<Blob>(`/groups/${id}/export/${format}/`, { params, responseType: 'blob' })
     return { blob: response.data, disposition: response.headers['content-disposition'] as unknown }
   },
-  /** The history as a file. Filters are optional; empty ones are not sent. */
-  exportHistory: async (id: number, format: 'csv' | 'pdf', filters: ExportFilters = {}) => {
-    const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v))
-    const response = await http.get<Blob>(`/groups/${id}/export/${format}/`, { params, responseType: 'blob' })
-    return { blob: response.data, disposition: response.headers['content-disposition'] as unknown }
-  },
 }
 
 export const roundsApi = {
@@ -85,6 +72,14 @@ export const contributionsApi = {
   setStatus: async (id: number, status: ContributionStatus) => (await http.patch<Contribution>(`/contributions/${id}/`, { status })).data,
   /** The admin marks a late fee as collected, waives it, or puts it back as pending. */
   setFee: async (id: number, status: Exclude<FeeStatus, 'sin_multa'>) => (await http.post<Contribution>(`/contributions/${id}/fee/`, { status })).data,
+}
+
+export const notificationsApi = {
+  list: async (page = 1, unreadOnly = false) =>
+    (await http.get<Page<AppNotification>>('/notifications/', { params: { page, ...(unreadOnly ? { unread: 1 } : {}) } })).data,
+  unreadCount: async () => (await http.get<{ count: number }>('/notifications/unread-count/')).data.count,
+  markRead: async (id: number) => (await http.post<AppNotification>(`/notifications/${id}/read/`)).data,
+  markAllRead: async () => (await http.post<{ updated: number }>('/notifications/read-all/')).data.updated,
 }
 
 export const pushApi = {

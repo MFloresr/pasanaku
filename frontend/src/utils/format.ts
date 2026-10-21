@@ -24,6 +24,20 @@ export function formatDateTime(value: string): string {
   return date.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
+/** How long ago, in words ("hace 5 min"); older than a week, the date. */
+export function timeAgo(value: string, now = Date.now()): string {
+  const then = new Date(value).getTime()
+  if (Number.isNaN(then)) return '—'
+  const minutes = Math.max(0, Math.round((now - then) / 60000))
+  if (minutes < 1) return 'ahora mismo'
+  if (minutes < 60) return `hace ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `hace ${hours} h`
+  const days = Math.round(hours / 24)
+  if (days < 7) return `hace ${days} ${days === 1 ? 'día' : 'días'}`
+  return new Date(then).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
+}
+
 export const FREQUENCY_LABEL: Record<Frequency, string> = {
   semanal: 'cada semana',
   quincenal: 'cada 15 días',
@@ -91,7 +105,6 @@ const ACTIVITY_LABEL: Record<string, string> = {
   contribution_updated: 'actualizó un aporte',
   round_closed: 'cerró una ronda',
   fee_updated: 'actualizó una multa',
-  history_exported: 'exportó el historial',
   history_exported: 'exportó el historial',
 }
 

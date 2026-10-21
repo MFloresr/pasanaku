@@ -88,6 +88,18 @@ VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", default="")
 VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY", default="")
 VAPID_CLAIM_EMAIL = env("VAPID_CLAIM_EMAIL", default="mailto:admin@example.com")  # contact for the push services
 
+# E-mail. Without EMAIL_HOST the messages are printed in the console (development); with it they go out by SMTP.
+EMAIL_HOST = env("EMAIL_HOST", default="")
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST else "django.core.mail.backends.console.EmailBackend"
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Pasanaku <no-reply@localhost>")
+# Where the buttons of the e-mails lead (the address of the frontend)
+FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173")
+
 # Address of the admin panel (change it in production so it is not the first place bots look)
 ADMIN_URL = env("ADMIN_URL", default="admin/")
 

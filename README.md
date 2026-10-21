@@ -39,6 +39,43 @@ Además: **días de gracia** (hasta 30; el retraso cuenta a partir de ahí) y un
    ```
 3. Sin claves, la app funciona igual: solo se desactivan los recordatorios y «Mi cuenta» lo explica.
 
+## Notificaciones, correos y app instalable (Fase 5)
+
+**Notificaciones en la app.** La campana del encabezado muestra cuántas tienes sin leer, abre un panel con las últimas y lleva a `/notifications` (historial completo con paginación, filtro «sin leer» y «Marcar todas como leídas»). Se crean cuando: se inicia un grupo y se asigna turno, se registra el pago de un aporte (avisan a quien cobra la ronda y, si lo registró otra persona, al que pagó), se cierra una ronda (avisa a todos y al siguiente beneficiario) y se acerca o pasa la fecha límite de una ronda (lo hace el comando de recordatorios). Cada persona solo ve y marca las suyas; la de otra persona responde 404. El contador se actualiza cada 60 segundos, solo con la sesión iniciada y la pestaña visible, al volver a la pestaña y tras cualquier cambio que hagas. No hay WebSockets.
+
+*Decisión: servicios explícitos, no señales de Django.* Las notificaciones se crean con funciones de `pasanaku/inbox.py` llamadas desde `services.py` (donde ocurre cada hecho). Una señal `post_save` no sabe quién hizo la acción ni a quién avisar, se dispara también en los cambios masivos de las tareas diarias y esconde el comportamiento lejos de la regla de negocio. Así la lógica existente no cambia: solo se añade una línea al final de cada servicio. Cada aviso lleva una clave anti-duplicados con restricción única en la base de datos, por lo que el mismo hecho nunca aparece dos veces, ni aunque se repita la llamada.
+
+**Correos transaccionales.** En español, en HTML y texto plano, con grupo, importe, fecha límite, beneficiario y un botón que apunta a `FRONTEND_URL`: recordatorio de pago próximo, aporte retrasado (con la multa acumulada), «es tu turno de cobro» y ronda cerrada (esta última se envía al cerrar la ronda, ya confirmada la transacción). Un fallo del servidor de correo nunca rompe la acción del usuario: se registra y el comando lo reintenta en la siguiente ejecución. Cada correo enviado queda en la tabla `EmailLog` (visible, solo lectura, en el panel de administración).
+
+| Variable (`backend/.env`) | Descripción |
+|---|---|
+| `EMAIL_HOST` | Servidor SMTP. **Vacío = los correos se imprimen en la consola** (desarrollo). Con valor, se envían por SMTP. |
+| `EMAIL_PORT`, `EMAIL_USE_TLS` | Puerto (587 por defecto) y TLS (`True`). |
+| `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | Credenciales SMTP. Solo en el `.env` o en las variables del hosting, nunca en Git. |
+| `DEFAULT_FROM_EMAIL` | Remitente, por ejemplo `Pasanaku <no-reply@tudominio.com>`. |
+| `FRONTEND_URL` | Dirección de la app (`http://localhost:5173` en local); los botones de los correos apuntan aquí. |
+
+**Probar los correos en local.** Con `EMAIL_HOST` vacío no hace falta ninguna cuenta: inicia un grupo (o usa `seed_demo_data`), ejecuta el comando de abajo y verás los correos completos (cabeceras, texto y HTML) en la terminal del backend. `python manage.py send_pasanaku_reminders --dry-run` solo cuenta lo que se enviaría.
+
+**Recordatorios: `send_pasanaku_reminders`.** Para cada aporte sin pagar de un grupo activo (con los recordatorios activados en el grupo) avisa por correo y en la app, con las mismas fechas que los avisos al móvil: los días de antelación que elija el grupo, el día del vencimiento y cada día de retraso (hasta 7). Además envía un correo «es tu turno» al beneficiario de la ronda en curso (una sola vez por ronda). Es seguro ejecutarlo varias veces: cada mensaje tiene una clave (`<tipo>:<aporte>:<día>`, `turn:<ronda>`) con restricción única, se registra *antes* de enviar y, si el envío falla, se retira para reintentarlo. Nunca cierra rondas ni cambia aportes.
+
+```
+# cron, una vez al día
+0 8 * * *  cd /ruta/backend && .venv/bin/python manage.py update_round_statuses && .venv/bin/python manage.py send_pasanaku_reminders
+```
+
+Sirve igual para un workflow programado de GitHub Actions o el scheduler de Railway/Render: solo hay que ejecutar ese comando con las variables de entorno del backend. Los avisos al móvil (`send_reminders`) siguen siendo independientes.
+
+**App instalable (PWA).** `vite-plugin-pwa` genera con Workbox el manifest (nombre, colores, `standalone`, iconos de 192, 512 y *maskable*) y el service worker (`src/sw.ts`, el mismo que muestra los avisos push). Se registra con `registerType: "prompt"`: cuando hay una versión nueva sale `UpdatePrompt` («Actualizar» / «Más tarde») y nunca se aplica sola; `InstallPrompt` ofrece instalar solo si el navegador lo permite, sin barra emergente del navegador, y tras «Ahora no» no vuelve a preguntar en 30 días.
+
+**Cómo funciona el modo offline.** Se guardan en caché solo los archivos estáticos (JS, CSS, fuentes e iconos) y `offline.html`. **Las peticiones a `/api/` van siempre a la red y nunca se guardan**: no queda ningún dato privado en el dispositivo. Abrir la app sin conexión (o si el servidor tarda más de 4 segundos) muestra la página «No hay conexión» con un botón para reintentar; si la conexión se pierde con la app ya abierta, aparece un aviso amarillo arriba. Por eso no se puede usar la app sin internet: es un modo offline básico a propósito.
+
+**Probar la PWA en Chrome.** Con `npm run build` y `npm run preview` (la PWA se comprueba con la versión compilada; en `npm run dev` el service worker también está activo, pero sin precaché real):
+1. Abre la app y las DevTools → *Application* → *Manifest*: nombre, iconos y «Installability» sin errores. En *Service Workers* debe aparecer `sw.js` activo.
+2. Instalar: icono de instalar en la barra de direcciones, o el aviso «Instalar» de la app.
+3. Offline: DevTools → *Network* → *Offline* y recarga: sale la página «No hay conexión». En *Application* → *Cache Storage* no debe haber nada de `/api/`.
+4. Actualización: cambia algo, vuelve a hacer `build`, recarga: aparece «Hay una versión nueva» (con *Update on reload* desactivado).
+
 ## Exportar el historial (CSV y PDF)
 
 En la página de un grupo, pestaña **Historial de rondas**, el panel plegable **Exportar historial** descarga el historial del grupo como **CSV** (para abrirlo en Excel o LibreOffice) o como **PDF** (para guardarlo o compartirlo). Se puede filtrar por fechas (de la ronda), estado de la ronda y estado del aporte; sin filtros se exporta todo. Cualquier participante del grupo puede exportar; quien no pertenece al grupo recibe un 404, como con el resto de datos del grupo. No salen correos ni teléfonos, solo lo que el grupo ya muestra a sus miembros.
@@ -135,6 +172,7 @@ La app queda en <http://localhost:5173>.
 | `CORS_ALLOWED_ORIGINS` | Solo el origen del frontend (`http://localhost:5173`). |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_CLAIM_EMAIL` | Claves de los recordatorios push (`generate_vapid_keys`) y un correo de contacto con `mailto:`. Vacías = recordatorios desactivados. |
 | `ADMIN_URL` | Dirección del panel de administración (por defecto `admin/`, con la barra final). |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`, `FRONTEND_URL` | Correos de recordatorio (ver «Notificaciones, correos y app instalable»). `EMAIL_HOST` vacío = los correos salen por la consola. |
 
 **`frontend/.env`**
 
@@ -150,16 +188,18 @@ Ninguno de los archivos `.env` se sube a Git.
 ```bash
 # Backend (desde backend/)
 python manage.py createsuperuser        # crea un superusuario (te pide los datos; no hay credenciales en el código)
-pytest                                  # 202 pruebas, con SQLite en memoria (no necesita Docker)
+pytest                                  # 234 pruebas, con SQLite en memoria (no necesita Docker)
 pytest --ds=config.settings             # las mismas pruebas contra PostgreSQL
 python manage.py update_round_statuses  # marca como «retrasado» los aportes cuya ronda ya pasó y calcula las multas
 python manage.py send_reminders         # envía los recordatorios de hoy al móvil (necesita las claves VAPID)
+python manage.py send_pasanaku_reminders  # recordatorios por correo y avisos en la app (--dry-run para solo contar)
 python manage.py generate_vapid_keys    # genera las claves de los recordatorios para el .env
 python manage.py seed_demo_data         # datos de ejemplo (--password o DEMO_PASSWORD; si no, genera una y la muestra una vez; --reset para recrearlos; --con-admin añade el superusuario demo_root del panel)
 
 # Frontend (desde frontend/)
-npm test                                # Vitest (40 pruebas)
-npm run build                           # comprobación de tipos y compilación
+npm test                                # Vitest (63 pruebas, incluida una que compila la app y comprueba manifest y service worker)
+npm run build                           # comprobación de tipos y compilación (genera también manifest.webmanifest y sw.js)
+npm run preview                         # sirve la versión compilada, para probar la PWA
 ```
 
 ### Datos de ejemplo
@@ -192,6 +232,8 @@ Versionada en `/api/v1/`. Las rutas salvo `auth/register/`, `auth/login/` y `aut
 | POST | `/groups/{id}/start/` | Iniciar con `{"order_mode": "random" o "manual"}` |
 | POST | `/groups/{id}/cancel/` · `/groups/{id}/leave/` | Cancelar (administrador) · salir (antes de iniciar) |
 | GET | `/groups/{id}/rounds/` · `/history/` · `/activity/` | Rondas · historial · registro de actividad |
+| GET | `/notifications/` · `/notifications/unread-count/` | Tus notificaciones (paginadas, `?unread=1`) · cuántas sin leer |
+| POST | `/notifications/{id}/read/` · `/notifications/read-all/` | Marcar una (solo las tuyas) o todas como leídas |
 | GET | `/groups/{id}/export/csv/` · `/export/pdf/` | Historial como archivo; filtros opcionales `from`, `to`, `round_status`, `contribution_status` |
 | GET · POST | `/rounds/{id}/` · `/rounds/{id}/close/` | Detalle · cerrar ronda (administrador) |
 | PATCH | `/contributions/{id}/` | Cambiar el estado de un aporte |
