@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
-import { reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { authApi } from '@/api/endpoints'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import FormField from '@/components/FormField.vue'
 import Icon from '@/components/Icon.vue'
+import { isInstalled, isIos, usePush } from '@/composables/usePush'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { errorMessage } from '@/utils/errors'
@@ -14,6 +15,23 @@ import { focusFirstError } from '@/utils/focus'
 const auth = useAuthStore()
 const ui = useUiStore()
 const router = useRouter()
+
+// --- Reminders on this phone ----------------------------------------------------------------
+const push = usePush()
+onMounted(push.refresh)
+const iosSinInstalar = isIos() && !isInstalled()
+
+async function activarAvisos() {
+  if (await push.enable()) ui.success('Recordatorios activados en este móvil.')
+}
+async function desactivarAvisos() {
+  if (await push.disable()) ui.success('Recordatorios desactivados en este móvil.')
+}
+async function probarAvisos() {
+  const enviados = await push.sendTest()
+  if (enviados) ui.success('Aviso de prueba enviado. Debería llegarte en unos segundos.')
+  else if (!push.error.value) ui.error('No se pudo enviar el aviso: este móvil no lo ha aceptado.')
+}
 
 // --- Profile ---------------------------------------------------------------------------------
 const form = reactive({ first_name: auth.user?.first_name ?? '', phone: auth.user?.profile.phone ?? '' })
@@ -112,6 +130,36 @@ async function deleteAccount() {
           {{ saving ? 'Guardando…' : 'Guardar cambios' }}
         </button>
       </form>
+    </section>
+
+    <section class="mt-6 rounded-[20px] border border-base-300 bg-base-100 p-6" aria-labelledby="a-avisos">
+      <h2 id="a-avisos" class="text-xl font-bold">Recordatorios en este móvil</h2>
+      <p class="mt-1 text-base-content/70">Te avisamos con una notificación antes de que venza tu aporte y si te retrasas. Funciona solo en este dispositivo y puedes desactivarlo cuando quieras.</p>
+
+      <p v-if="push.state.value === 'checking'" class="mt-4 text-base-content/70" role="status">Comprobando este dispositivo…</p>
+
+      <div v-else-if="push.state.value === 'unsupported'" class="mt-4 rounded-[10px] bg-base-200 p-3 text-sm" role="note">
+        <template v-if="iosSinInstalar"><strong>En iPhone y iPad</strong> hay que instalar la app primero: pulsa el botón de compartir de Safari, elige «Añadir a pantalla de inicio», abre Pasanaku desde el icono y vuelve aquí.</template>
+        <template v-else>Este navegador no admite notificaciones. Prueba con Chrome, Edge, Firefox o Safari actualizados.</template>
+      </div>
+
+      <p v-else-if="push.state.value === 'unavailable'" class="mt-4 rounded-[10px] bg-base-200 p-3 text-sm" role="note">Los recordatorios todavía no están configurados en este servidor. Quien lo administra tiene que activarlos.</p>
+
+      <template v-else>
+        <p v-if="push.state.value === 'blocked'" class="mt-4 rounded-[10px] border border-error p-3 text-sm" role="alert">Las notificaciones de esta web están bloqueadas en tu navegador. Actívalas en los ajustes del sitio (el candado junto a la dirección) y recarga la página.</p>
+        <p v-if="push.state.value === 'on'" class="mt-4 flex items-center gap-2 font-medium text-success" role="status"><Icon name="check" /> Recordatorios activados en este móvil.</p>
+        <p v-if="push.error.value" class="mt-3 text-sm font-medium text-error" role="alert">{{ push.error.value }}</p>
+        <div class="mt-4 flex flex-wrap gap-3">
+          <button v-if="push.state.value === 'off'" type="button" class="btn btn-primary min-h-11" :disabled="push.busy.value" @click="activarAvisos">
+            <span v-if="push.busy.value" class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+            {{ push.busy.value ? 'Activando…' : 'Activar recordatorios' }}
+          </button>
+          <template v-if="push.state.value === 'on'">
+            <button type="button" class="btn btn-outline min-h-11" :disabled="push.busy.value" @click="probarAvisos">Enviar un aviso de prueba</button>
+            <button type="button" class="btn btn-ghost min-h-11 border-base-300" :disabled="push.busy.value" @click="desactivarAvisos">Desactivar</button>
+          </template>
+        </div>
+      </template>
     </section>
 
     <section class="mt-6 rounded-[20px] border border-base-300 bg-base-100 p-6" aria-labelledby="a-descargar">

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { usePush } from '@/composables/usePush'
 import { useAuthStore } from '@/stores/auth'
 import Icon from './Icon.vue'
 import ToastHost from './ToastHost.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const push = usePush()
 
 const NAV = [
   { to: '/dashboard', label: 'Inicio', icon: 'home' },
@@ -39,7 +41,8 @@ function toggleTheme() {
   }
 }
 
-function logout() {
+async function logout() {
+  await push.disableQuietly() // a shared phone must not keep showing the reminders of whoever just left
   auth.logout()
   router.push({ name: 'login' })
 }

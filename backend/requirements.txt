@@ -7,3 +7,4 @@ psycopg[binary]>=3.2,<4
 tzdata
 pytest>=8.4
 pytest-django>=4.11
+pywebpush>=2.0,<3

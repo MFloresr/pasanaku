@@ -1,4 +1,4 @@
-import type { ContributionStatus, Frequency, GroupStatus, RoundStatus } from '@/api/types'
+import type { ContributionStatus, FeeStatus, Frequency, Group, GroupStatus, RoundStatus } from '@/api/types'
 
 /** Shows an amount of the group's currency. Only formatting: the app never moves money. */
 export function formatAmount(value: string | number, currency = 'EUR'): string {
@@ -49,6 +49,35 @@ export const CONTRIBUTION_STATUS_LABEL: Record<ContributionStatus, string> = {
   retrasado: 'Retrasado',
 }
 
+export const FEE_STATUS_LABEL: Record<FeeStatus, string> = {
+  sin_multa: 'Sin multa',
+  pendiente: 'Multa pendiente',
+  cobrada: 'Multa cobrada',
+  perdonada: 'Multa perdonada',
+}
+
+const dias = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`
+
+/** The late-fee rules of a group in plain words. */
+export function describeLateFee(g: Pick<Group, 'late_fee_mode' | 'late_fee_value' | 'late_fee_grace_days' | 'late_fee_cap' | 'currency' | 'amount'>): string {
+  if (g.late_fee_mode === 'ninguna') return 'Este grupo no tiene multa por retraso.'
+  const value = Number(g.late_fee_value)
+  let text: string
+  if (g.late_fee_mode === 'fija') text = `Multa de ${formatAmount(value, g.currency)} por pagar tarde, una sola vez.`
+  else if (g.late_fee_mode === 'porcentaje') text = `Multa del ${value.toLocaleString('es-ES')} % del aporte (${formatAmount((Number(g.amount) * value) / 100, g.currency)} sobre ${formatAmount(g.amount, g.currency)}).`
+  else text = `Multa de ${formatAmount(value, g.currency)} por cada día de retraso.`
+  if (g.late_fee_grace_days > 0) text += ` Hay ${dias(g.late_fee_grace_days)} de gracia.`
+  if (g.late_fee_cap) text += ` Como máximo, ${formatAmount(g.late_fee_cap, g.currency)}.`
+  return text
+}
+
+/** What the reminders of a group do. */
+export function describeReminders(g: Pick<Group, 'reminders_enabled' | 'reminder_days_before'>): string {
+  if (!g.reminders_enabled) return 'Los recordatorios de este grupo están desactivados.'
+  const antes = g.reminder_days_before > 0 ? `${dias(g.reminder_days_before)} antes, ` : ''
+  return `Avisamos al móvil ${antes}el día del vencimiento y cada día de retraso (si activas los avisos en «Mi cuenta»).`
+}
+
 const ACTIVITY_LABEL: Record<string, string> = {
   group_created: 'creó el grupo',
   group_updated: 'modificó el grupo',
@@ -61,6 +90,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   order_changed: 'cambió el orden de cobro',
   contribution_updated: 'actualizó un aporte',
   round_closed: 'cerró una ronda',
+  fee_updated: 'actualizó una multa',
 }
 
 export function activityLabel(action: string): string {

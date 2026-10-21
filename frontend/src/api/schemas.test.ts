@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { fieldErrors, groupSchema, joinSchema, loginSchema, registerSchema } from './schemas'
+import { fieldErrors, groupSchema, joinSchema, loginSchema, registerSchema, rulesSchema } from './schemas'
 
-const group = { name: 'Oficina', description: '', amount: '50', currency: 'eur', frequency: 'mensual', start_date: '2026-11-01', max_participants: 6, allows_self_payment: false }
+const rules = { late_fee_mode: 'ninguna', late_fee_value: '', late_fee_grace_days: 0, late_fee_cap: '', reminders_enabled: true, reminder_days_before: 2 }
+const group = { name: 'Oficina', description: '', amount: '50', currency: 'eur', frequency: 'mensual', start_date: '2026-11-01', max_participants: 6, allows_self_payment: false, ...rules }
 
 describe('groupSchema', () => {
   it('accepts a valid group and normalises the currency', () => {
@@ -51,5 +52,46 @@ describe('auth schemas', () => {
   })
   it('needs both fields to log in', () => {
     expect(loginSchema.safeParse({ login: '', password: '' }).success).toBe(false)
+  })
+})
+
+describe('late-fee and reminder rules', () => {
+  const ok = (r: object) => rulesSchema.safeParse({ ...rules, ...r })
+  const bad = (r: object) => {
+    const result = ok(r)
+    return result.success ? [] : Object.keys(fieldErrors(result.error))
+  }
+
+  it('accepts a group with no fee, a fixed fee, a percentage and a per-day fee', () => {
+    expect(ok({}).success).toBe(true)
+    expect(ok({ late_fee_mode: 'fija', late_fee_value: '5' }).success).toBe(true)
+    expect(ok({ late_fee_mode: 'porcentaje', late_fee_value: '2,5', late_fee_cap: '10' }).success).toBe(true)
+    expect(ok({ late_fee_mode: 'por_dia', late_fee_value: '1.50', late_fee_grace_days: 3 }).success).toBe(true)
+  })
+
+  it('needs an amount as soon as there is a fee', () => {
+    expect(bad({ late_fee_mode: 'fija' })).toEqual(['late_fee_value'])
+    expect(bad({ late_fee_mode: 'fija', late_fee_value: '0' })).toEqual(['late_fee_value'])
+    expect(bad({ late_fee_mode: 'por_dia', late_fee_value: 'abc' })).toEqual(['late_fee_value'])
+  })
+
+  it('does not let a percentage go over 100 or a cap be zero', () => {
+    expect(bad({ late_fee_mode: 'porcentaje', late_fee_value: '150' })).toEqual(['late_fee_value'])
+    expect(bad({ late_fee_mode: 'fija', late_fee_value: '5', late_fee_cap: '0' })).toEqual(['late_fee_cap'])
+  })
+
+  it('ignores the leftovers when there is no fee', () => {
+    expect(ok({ late_fee_mode: 'ninguna', late_fee_value: 'basura', late_fee_cap: '-3' }).success).toBe(true)
+  })
+
+  it('limits the grace days and the reminder lead time', () => {
+    expect(bad({ late_fee_grace_days: 31 })).toContain('late_fee_grace_days')
+    expect(bad({ late_fee_grace_days: -1 })).toContain('late_fee_grace_days')
+    expect(bad({ reminder_days_before: 15 })).toContain('reminder_days_before')
+  })
+
+  it('is part of creating a group', () => {
+    expect(groupSchema.safeParse({ ...group, late_fee_mode: 'fija' }).success).toBe(false)
+    expect(groupSchema.safeParse({ ...group, late_fee_mode: 'fija', late_fee_value: '5' }).success).toBe(true)
   })
 })

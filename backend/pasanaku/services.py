@@ -4,6 +4,7 @@ import calendar
 import random
 import secrets
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
 from django.utils import timezone
@@ -212,6 +213,80 @@ def close_round(round_: Round, user) -> Round:
     return round_
 
 
+# --- Late fees ---------------------------------------------------------------------------------
+
+CENT = Decimal("0.01")
+
+
+def calculate_late_fee(group: Group, base_amount: Decimal, due_date: date, until: date) -> Decimal:
+    """Fee for a contribution due on `due_date` and still unpaid (or paid) on `until`, with the group's own rules.
+
+    The grace days come first: with 2 days of grace, paying 2 days late costs nothing; the 3rd day is day 1 of delay.
+    """
+    if group.late_fee_mode == Group.LateFeeMode.NONE or group.late_fee_value <= 0:
+        return Decimal("0.00")
+    days_late = (until - due_date).days - group.late_fee_grace_days
+    if days_late <= 0:
+        return Decimal("0.00")
+    if group.late_fee_mode == Group.LateFeeMode.FIXED:
+        fee = group.late_fee_value
+    elif group.late_fee_mode == Group.LateFeeMode.PERCENT:
+        fee = base_amount * group.late_fee_value / 100
+    else:  # per day
+        fee = group.late_fee_value * days_late
+    if group.late_fee_cap is not None:
+        fee = min(fee, group.late_fee_cap)
+    return fee.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def assess_fee(contribution: Contribution, until: date) -> None:
+    """Recomputes the fee of a contribution as of `until` (does not save). Fees already collected or waived are final."""
+    if contribution.fee_status in (Contribution.FeeStatus.COLLECTED, Contribution.FeeStatus.WAIVED):
+        return
+    round_ = contribution.round
+    fee = calculate_late_fee(round_.group, contribution.amount, round_.scheduled_date, until)
+    contribution.late_fee = fee
+    contribution.fee_status = Contribution.FeeStatus.PENDING if fee > 0 else Contribution.FeeStatus.NONE
+
+
+def assess_late_fees(today: date | None = None) -> int:
+    """Daily job: updates the fee of every overdue, unpaid contribution (it grows day by day in «por día» groups)."""
+    today = today or timezone.localdate()
+    overdue = (
+        Contribution.objects.filter(round__group__status=Group.Status.ACTIVE, round__scheduled_date__lt=today)
+        .exclude(status=Contribution.Status.PAID)
+        .exclude(round__status=Round.Status.CLOSED)
+        .exclude(round__group__late_fee_mode=Group.LateFeeMode.NONE)
+        .select_related("round__group")
+    )
+    changed = 0
+    for contribution in overdue:
+        before = (contribution.late_fee, contribution.fee_status)
+        assess_fee(contribution, today)
+        if (contribution.late_fee, contribution.fee_status) != before:
+            contribution.save(update_fields=["late_fee", "fee_status"])
+            changed += 1
+    return changed
+
+
+@transaction.atomic
+def set_fee_status(contribution: Contribution, user, new_status: str) -> Contribution:
+    """The admin marks a fee as collected, waives it, or puts it back as pending. The app never moves the money."""
+    contribution = Contribution.objects.select_related("round__group", "membership__user").select_for_update().get(pk=contribution.pk)
+    group = contribution.round.group
+    require_admin(group, user)
+    if group.status not in (Group.Status.ACTIVE, Group.Status.FINISHED):
+        raise BusinessRuleError("El grupo no está en marcha.", status_code=409, code="invalid_state")
+    if contribution.late_fee <= 0 and contribution.fee_status == Contribution.FeeStatus.NONE:
+        raise BusinessRuleError("Este aporte no tiene multa.", status_code=409, code="no_fee")
+    if new_status == Contribution.FeeStatus.NONE:
+        raise BusinessRuleError("Una multa no se puede borrar: perdónala.", code="invalid_fee_status")
+    contribution.fee_status = new_status
+    contribution.save(update_fields=["fee_status"])
+    log(group, user, "fee_updated", f"{contribution.membership.user.get_username()} · ronda {contribution.round.number} · {new_status}")
+    return contribution
+
+
 @transaction.atomic
 def update_contribution(contribution: Contribution, user, new_status: str) -> Contribution:
     contribution = Contribution.objects.select_related("round", "membership__user").select_for_update().get(pk=contribution.pk)
@@ -238,7 +313,9 @@ def update_contribution(contribution: Contribution, user, new_status: str) -> Co
     else:
         contribution.paid_at = None
         contribution.recorded_by = user
-    contribution.save(update_fields=["status", "paid_at", "recorded_by"])
+    # Paying freezes the fee as of the payment day; going back to pending recomputes it as of today
+    assess_fee(contribution, timezone.localdate(contribution.paid_at) if new_status == Contribution.Status.PAID else timezone.localdate())
+    contribution.save(update_fields=["status", "paid_at", "recorded_by", "late_fee", "fee_status"])
     log(group, user, "contribution_updated", f"{contribution.membership.user.get_username()} · ronda {contribution.round.number} · {new_status}")
     return contribution
 
@@ -246,8 +323,10 @@ def update_contribution(contribution: Contribution, user, new_status: str) -> Co
 def mark_late_contributions(today: date | None = None) -> int:
     """Pending contributions whose round date already passed become `retrasado`. Never closes a round."""
     today = today or timezone.localdate()
-    return Contribution.objects.filter(
+    updated = Contribution.objects.filter(
         status=Contribution.Status.PENDING,
         round__scheduled_date__lt=today,
         round__group__status=Group.Status.ACTIVE,
     ).exclude(round__status=Round.Status.CLOSED).update(status=Contribution.Status.LATE)
+    assess_late_fees(today)
+    return updated

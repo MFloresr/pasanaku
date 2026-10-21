@@ -12,6 +12,7 @@ from .serializers import (
     ActivitySerializer,
     ContributionSerializer,
     ContributionUpdateSerializer,
+    FeeStatusSerializer,
     GroupSerializer,
     GroupWriteSerializer,
     JoinSerializer,
@@ -145,7 +146,7 @@ class RoundViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
 
 
 class ContributionViewSet(mixins.UpdateModelMixin, viewsets.GenericViewSet):
-    http_method_names = ["patch", "head", "options"]
+    http_method_names = ["patch", "post", "head", "options"]  # post: only the /fee/ action
     serializer_class = ContributionUpdateSerializer
 
     def get_queryset(self):
@@ -160,6 +161,16 @@ class ContributionViewSet(mixins.UpdateModelMixin, viewsets.GenericViewSet):
         serializer = ContributionUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         updated = services.update_contribution(contribution, request.user, serializer.validated_data["status"])
+        updated = Contribution.objects.select_related("membership__user", "recorded_by").get(pk=updated.pk)
+        return Response(ContributionSerializer(updated).data)
+
+    @action(detail=True, methods=["post"], url_path="fee")
+    def fee(self, request, pk=None):
+        """The admin marks the late fee as collected or waived (the app never moves the money)."""
+        contribution = self.get_object()
+        serializer = FeeStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        updated = services.set_fee_status(contribution, request.user, serializer.validated_data["status"])
         updated = Contribution.objects.select_related("membership__user", "recorded_by").get(pk=updated.pk)
         return Response(ContributionSerializer(updated).data)
 
@@ -194,6 +205,12 @@ class DashboardView(APIView):
         def group_ref(group):
             return {"id": group.id, "name": group.name, "currency": group.currency}
 
+        fees = {}
+        for c in Contribution.objects.filter(membership__user=user, fee_status=Contribution.FeeStatus.PENDING, round__group__status__in=[Group.Status.ACTIVE, Group.Status.FINISHED]).select_related("round__group"):
+            entry = fees.setdefault(c.round.group_id, {"group": group_ref(c.round.group), "count": 0, "total": Decimal("0")})
+            entry["count"] += 1
+            entry["total"] += c.late_fee
+
         return Response(
             {
                 "active_groups": active_groups,
@@ -213,6 +230,7 @@ class DashboardView(APIView):
                     "amount": money(next_collection.group.amount * next_collection.group.memberships.filter(is_active=True).count()),
                     "date": next_collection.scheduled_date,
                 },
+                "fees_pending": [{**e, "total": money(e["total"])} for e in fees.values()],
                 "total_contributed": money(contributed),
                 "total_received": money(received),
             }

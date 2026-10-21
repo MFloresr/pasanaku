@@ -11,9 +11,45 @@ Aplicación web para organizar **pasanakus**: grupos de ahorro rotativo en los q
 3. Antes de empezar se puede definir el **orden de cobro** a mano o dejar que se sortee. Hacen falta al menos 2 participantes.
 4. Al **iniciar** el pasanaku se crean tantas rondas como participantes. Cada ronda tiene un beneficiario y un aporte por participante (el beneficiario también aporta).
 5. En la ronda en curso se marcan los aportes como pagados (solo el administrador, o cada participante el suyo si el administrador lo permite).
-6. Cuando **todos** los aportes están pagados, el administrador **cierra la ronda**: el beneficiario queda registrado como cobrador y empieza la siguiente. No se pueden saltar rondas ni cerrar una con aportes pendientes o retrasados.
-7. Tras la última ronda el grupo pasa a «finalizado». Una vez iniciado, nadie puede abandonar el grupo; el administrador solo puede cancelarlo antes de iniciarlo.
-8. Todo queda en el **registro de actividad** con usuario y fecha, y el **historial** muestra todas las rondas, beneficiarios, aportes y fechas.
+6. Si un aporte llega tarde y el grupo tiene **multa por retraso**, la app la calcula con las reglas del grupo y el administrador la marca como cobrada o la perdona (la multa no bloquea el cierre de la ronda). Cada participante recibe **recordatorios** en el móvil antes de la fecha, el día y mientras se retrase.
+7. Cuando **todos** los aportes están pagados, el administrador **cierra la ronda**: el beneficiario queda registrado como cobrador y empieza la siguiente. No se pueden saltar rondas ni cerrar una con aportes pendientes o retrasados.
+8. Tras la última ronda el grupo pasa a «finalizado». Una vez iniciado, nadie puede abandonar el grupo; el administrador solo puede cancelarlo antes de iniciarlo.
+9. Todo queda en el **registro de actividad** con usuario y fecha, y el **historial** muestra todas las rondas, beneficiarios, aportes y fechas.
+
+## Multas por retraso y recordatorios
+
+**Multas, configurables por grupo.** El administrador las define al crear el grupo (o mientras está sin iniciar); una vez iniciado ya no cambian, para que todos conozcan las reglas:
+
+| Tipo | Cómo se calcula |
+|---|---|
+| Sin multa | No hay multa (por defecto). |
+| Cantidad fija | Una sola vez por pagar tarde. |
+| Porcentaje del aporte | Un % del aporte, una sola vez. |
+| Cantidad por día | Una cantidad por cada día de retraso. |
+
+Además: **días de gracia** (hasta 30; el retraso cuenta a partir de ahí) y un **máximo** opcional. Ejemplo: aporte de 50 €, multa de 2 € por día, 1 día de gracia y máximo de 10 €; quien paga 4 días tarde debe 6 €. La multa de un aporte se recalcula cada día mientras esté sin pagar, se **congela** cuando se paga y, una vez marcada como cobrada o perdonada, ya no cambia. La app **no mueve el dinero**: el administrador marca la multa como cobrada cuando la ha recibido fuera de la app.
+
+**Recordatorios al móvil (notificaciones push).** Gratis y sin proveedor: se usan las notificaciones del propio navegador (Web Push). Cada persona los activa una vez en **Mi cuenta → Recordatorios en este móvil**; en iPhone hay que añadir antes la app a la pantalla de inicio. Cada grupo decide si avisa y con cuántos días de antelación (0 a 14). Se avisa antes de la fecha, el día de la fecha y cada día de retraso (hasta 7); la multa acumulada sale en el aviso de retraso. Un aviso no se repite en el mismo día, y solo se da por enviado si algún móvil lo aceptó. Al cerrar sesión, ese móvil deja de recibir los avisos de quien se fue.
+
+**Para activarlos en el servidor:**
+1. `python manage.py generate_vapid_keys` y copia las tres líneas que imprime en `backend/.env` (la clave privada es secreta).
+2. Programa una tarea **diaria** (cron) que primero marca los retrasos y calcula las multas, y después envía los avisos:
+   ```
+   0 8 * * *  cd /ruta/backend && .venv/bin/python manage.py update_round_statuses && .venv/bin/python manage.py send_reminders
+   ```
+3. Sin claves, la app funciona igual: solo se desactivan los recordatorios y «Mi cuenta» lo explica.
+
+## Panel de administración
+
+El panel de Django (`/admin/`, o la dirección de `ADMIN_URL`) es para quien gestiona la plataforma, no para los administradores de cada grupo, que trabajan en la propia app. Está en español, con filtros y buscadores, y permite:
+
+- ver y filtrar **grupos** (con sus participantes), **rondas**, **aportes**, **suscripciones push**, **recordatorios enviados** y el **registro de actividad** (solo lectura: es una prueba y no se puede editar ni añadir);
+- acciones sobre los aportes: **marcar como pagados**, **marcar multas como cobradas** y **perdonar multas** (las rondas cerradas y los grupos que no están en marcha no se tocan);
+- enviar un **aviso de prueba** a los móviles seleccionados.
+
+Los grupos, rondas y aportes **no se crean a mano** en el panel: los genera la app con sus reglas. Los teléfonos de los perfiles no aparecen en los listados.
+
+Crea la primera cuenta con `python manage.py createsuperuser` (te pide los datos; no hay credenciales en el código). Para desarrollo, `python manage.py seed_demo_data --con-admin` crea además el superusuario `demo_root`. **En producción:** usa HTTPS, una contraseña larga y cambia `ADMIN_URL` por una dirección menos obvia.
 
 ## Estructura
 
@@ -87,6 +123,8 @@ La app queda en <http://localhost:5173>.
 | `ALLOWED_HOSTS` | Hosts permitidos, separados por comas. |
 | `DATABASE_URL` | Conexión a PostgreSQL, por ejemplo `postgres://pasanaku:CLAVE@127.0.0.1:5432/pasanaku`. |
 | `CORS_ALLOWED_ORIGINS` | Solo el origen del frontend (`http://localhost:5173`). |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_CLAIM_EMAIL` | Claves de los recordatorios push (`generate_vapid_keys`) y un correo de contacto con `mailto:`. Vacías = recordatorios desactivados. |
+| `ADMIN_URL` | Dirección del panel de administración (por defecto `admin/`, con la barra final). |
 
 **`frontend/.env`**
 
@@ -102,13 +140,15 @@ Ninguno de los archivos `.env` se sube a Git.
 ```bash
 # Backend (desde backend/)
 python manage.py createsuperuser        # crea un superusuario (te pide los datos; no hay credenciales en el código)
-pytest                                  # 79 pruebas, con SQLite en memoria (no necesita Docker)
+pytest                                  # 172 pruebas, con SQLite en memoria (no necesita Docker)
 pytest --ds=config.settings             # las mismas pruebas contra PostgreSQL
-python manage.py update_round_statuses  # marca como «retrasado» los aportes pendientes cuya ronda ya pasó
-python manage.py seed_demo_data         # datos de ejemplo (--password o DEMO_PASSWORD; si no, genera una y la muestra una vez; --reset para recrearlos)
+python manage.py update_round_statuses  # marca como «retrasado» los aportes cuya ronda ya pasó y calcula las multas
+python manage.py send_reminders         # envía los recordatorios de hoy al móvil (necesita las claves VAPID)
+python manage.py generate_vapid_keys    # genera las claves de los recordatorios para el .env
+python manage.py seed_demo_data         # datos de ejemplo (--password o DEMO_PASSWORD; si no, genera una y la muestra una vez; --reset para recrearlos; --con-admin añade el superusuario demo_root del panel)
 
 # Frontend (desde frontend/)
-npm test                                # Vitest (25 pruebas)
+npm test                                # Vitest (35 pruebas)
 npm run build                           # comprobación de tipos y compilación
 ```
 
@@ -117,19 +157,13 @@ npm run build                           # comprobación de tipos y compilación
 `seed_demo_data` crea el administrador `demo_admin` y tres usuarios más (`demo_luis`, `demo_marta`, `demo_pedro`), con:
 
 - un grupo **sin iniciar** con 4 participantes, listo para iniciar;
-- un grupo **en marcha** con la ronda 1 cerrada y la ronda 2 en curso, con aportes en los tres estados.
+- un grupo **en marcha** con la ronda 1 cerrada y la ronda 2 en curso, con aportes en los tres estados y una multa fija de 5 € (1 día de gracia) que ya ha multado a los aportes retrasados.
 
 Son cuentas solo para desarrollo local.
 
 ### Tareas programadas
 
-`update_round_statuses` está pensado para ejecutarse una vez al día con cron, por ejemplo:
-
-```
-0 6 * * *  cd /ruta/backend && .venv/bin/python manage.py update_round_statuses
-```
-
-Nunca cierra una ronda: solo el administrador lo hace. No hay Celery, Redis ni correos automáticos todavía; la lógica está en `pasanaku/services.py` (`mark_late_contributions`) para poder enchufarla más adelante.
+`update_round_statuses` (retrasos y multas) y `send_reminders` (avisos al móvil) están pensados para ejecutarse una vez al día con cron (ver arriba). Nunca cierran una ronda: solo el administrador lo hace. No hay Celery ni Redis todavía; la lógica está en `pasanaku/services.py` (`mark_late_contributions`, `assess_late_fees`) y `pasanaku/reminders.py` para poder enchufarla más adelante. Los avisos pasan por `pasanaku/notifications.py`: un canal nuevo (SMS, correo) se añadiría ahí sin tocar la lógica de los recordatorios.
 
 ## API
 
@@ -150,7 +184,11 @@ Versionada en `/api/v1/`. Las rutas salvo `auth/register/`, `auth/login/` y `aut
 | GET | `/groups/{id}/rounds/` · `/history/` · `/activity/` | Rondas · historial · registro de actividad |
 | GET · POST | `/rounds/{id}/` · `/rounds/{id}/close/` | Detalle · cerrar ronda (administrador) |
 | PATCH | `/contributions/{id}/` | Cambiar el estado de un aporte |
-| GET | `/dashboard/` | Próximo pago y cobro, y totales |
+| POST | `/contributions/{id}/fee/` | El administrador marca la multa como `cobrada`, `perdonada` o `pendiente` |
+| GET | `/push/public-key/` | Clave pública de los recordatorios y si están activados en el servidor |
+| POST | `/push/subscribe/` · `/push/unsubscribe/` | Activar o desactivar los recordatorios en un móvil |
+| GET · POST | `/push/devices/` · `/push/test/` | Móviles con recordatorios · enviar un aviso de prueba |
+| GET | `/dashboard/` | Próximo pago y cobro, multas pendientes y totales |
 
 Los permisos se validan siempre en Django: quien no pertenece a un grupo recibe 404 (no se pueden sondear ids), y las reglas de negocio responden `{"detail": "...", "code": "..."}` con 400, 403 o 409.
 
@@ -158,6 +196,7 @@ Los permisos se validan siempre en Django: quien no pertenece a un grupo recibe 
 
 - **Sin cookies ni rastreo.** La app no usa cookies, analítica ni recursos de terceros (las fuentes van incluidas), así que no necesita banner de cookies. Solo guarda en el navegador la sesión (`pasanaku-tokens`) y el tema (`pasanaku-theme`), que son imprescindibles o elegidos por la persona. **Si algún día añades analítica o publicidad, hará falta un aviso de consentimiento previo.**
 - **Política de privacidad** en `/privacy`, que hay que aceptar al registrarse (se guarda la fecha). Es una plantilla para un proyecto personal: revísala con un profesional si el uso crece.
+- **Recordatorios push:** se guarda solo la dirección del servicio de notificaciones del navegador y sus claves de cifrado, para poder avisar a ese móvil. Se borran al desactivarlos, al cerrar sesión o al borrar la cuenta, y la política de privacidad lo explica.
 - **Derechos RGPD** desde «Mi cuenta» (`/account`): descargar todos los datos (art. 15 y 20), corregir el nombre y el teléfono (art. 16) y borrar la cuenta (art. 17). Borrar anonimiza la cuenta («Usuario eliminado») y conserva las rondas y aportes de los grupos sin identidad, porque también son de los demás participantes. No se puede borrar mientras se participe en un pasanaku sin terminar.
 - **Accesibilidad:** revisada con `axe-core` (WCAG 2.2 AA y buenas prácticas) en todas las pantallas, en tema claro y oscuro y en móvil, sin violaciones; todos los pares de colores de la paleta cumplen contraste AA.
 

@@ -1,5 +1,5 @@
 import { http, type Tokens } from './http'
-import type { ActivityEntry, Contribution, ContributionStatus, Dashboard, Group, History, OrderMode, Round, User } from './types'
+import type { ActivityEntry, Contribution, ContributionStatus, Dashboard, FeeStatus, Group, History, OrderMode, PushDevice, Round, User } from './types'
 
 export interface GroupPayload {
   name: string
@@ -10,6 +10,12 @@ export interface GroupPayload {
   start_date: string
   max_participants: number
   allows_self_payment: boolean
+  late_fee_mode: string
+  late_fee_value: string
+  late_fee_grace_days: number
+  late_fee_cap: string | null
+  reminders_enabled: boolean
+  reminder_days_before: number
 }
 
 export const authApi = {
@@ -51,6 +57,20 @@ export const roundsApi = {
 
 export const contributionsApi = {
   setStatus: async (id: number, status: ContributionStatus) => (await http.patch<Contribution>(`/contributions/${id}/`, { status })).data,
+  /** The admin marks a late fee as collected, waives it, or puts it back as pending. */
+  setFee: async (id: number, status: Exclude<FeeStatus, 'sin_multa'>) => (await http.post<Contribution>(`/contributions/${id}/fee/`, { status })).data,
+}
+
+export const pushApi = {
+  key: async () => (await http.get<{ enabled: boolean; public_key: string | null }>('/push/public-key/')).data,
+  subscribe: async (subscription: PushSubscriptionJSON) => {
+    await http.post('/push/subscribe/', subscription)
+  },
+  unsubscribe: async (endpoint: string) => {
+    await http.post('/push/unsubscribe/', { endpoint })
+  },
+  devices: async () => (await http.get<PushDevice[]>('/push/devices/')).data,
+  test: async () => (await http.post<{ sent: number }>('/push/test/')).data,
 }
 
 export const dashboardApi = {

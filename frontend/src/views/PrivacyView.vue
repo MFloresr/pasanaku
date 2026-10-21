@@ -40,6 +40,8 @@ const contact = import.meta.env.VITE_CONTACT_EMAIL as string | undefined
             <li><strong>Tu cuenta:</strong> usuario, correo, nombre visible y contraseña (guardada cifrada, nunca en claro). Opcionalmente, teléfono y enlace a una imagen de perfil.</li>
             <li><strong>Tu participación en grupos:</strong> a qué grupos perteneces, tu turno de cobro, tus aportes (importe, estado y fechas) y quién los registró.</li>
             <li><strong>Un registro de actividad</strong> de cada grupo, con usuario y fecha, para que todos los participantes puedan ver qué ha pasado.</li>
+            <li><strong>Las multas por retraso</strong> que se hayan calculado en tus aportes, según las reglas de cada grupo, y si el administrador las dio por cobradas o las perdonó.</li>
+            <li><strong>Si activas los recordatorios en un móvil:</strong> la dirección del servicio de notificaciones de ese navegador y las claves de cifrado que permiten enviarle avisos. Solo sirven para eso y se borran al desactivar los recordatorios, al cerrar sesión o al borrar tu cuenta.</li>
             <li><strong>La fecha en que aceptaste esta política.</strong></li>
           </ul>
           <p class="mt-2">
@@ -54,6 +56,7 @@ const contact = import.meta.env.VITE_CONTACT_EMAIL as string | undefined
             <li>Los <strong>demás participantes de tus grupos</strong> ven tu nombre visible, tu turno y el estado de tus aportes. El <strong>administrador</strong> del grupo también ve el registro de actividad.</li>
             <li>Tu correo y tu teléfono <strong>no</strong> se muestran a otros participantes.</li>
             <li>No cedemos tus datos a terceros ni los usamos con herramientas de analítica o publicidad.</li>
+            <li>Los avisos al móvil pasan por el servicio de notificaciones de tu navegador (Google, Apple, Microsoft o Mozilla, según el dispositivo). El contenido viaja cifrado y solo tu móvil puede leerlo.</li>
             <li>Los datos se guardan en la base de datos de esta instalación. El proveedor de alojamiento que use quien publique la aplicación actúa como encargado del tratamiento.</li>
           </ul>
         </section>
@@ -64,8 +67,9 @@ const contact = import.meta.env.VITE_CONTACT_EMAIL as string | undefined
           <ul class="mt-2 list-disc space-y-1 pl-6">
             <li><code>pasanaku-tokens</code>: tu sesión, para que no tengas que entrar en cada pantalla. Es imprescindible para el servicio y se borra al salir.</li>
             <li><code>pasanaku-theme</code>: el tema claro u oscuro que elijas.</li>
+            <li><code>pasanaku-push-nudge</code>: que has dicho «ahora no» a la invitación de activar los recordatorios.</li>
           </ul>
-          <p class="mt-2">Por ser estrictamente necesarios o elegidos por ti, no hace falta pedirte consentimiento para ellos.</p>
+          <p class="mt-2">Si activas los recordatorios, el navegador también registra un pequeño programa de la propia app (<code>/sw.js</code>) que solo muestra las notificaciones; no guarda tus datos ni intercepta nada. Por ser estrictamente necesarios o elegidos por ti, no hace falta pedirte consentimiento para ello.</p>
         </section>
 
         <section class="mt-6" aria-labelledby="p-cuanto">

@@ -6,6 +6,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import GroupCard from '@/components/GroupCard.vue'
 import Icon from '@/components/Icon.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
+import { usePush } from '@/composables/usePush'
 import { useAuthStore } from '@/stores/auth'
 import { useGroupsStore } from '@/stores/groups'
 import { useUiStore } from '@/stores/ui'
@@ -19,12 +20,31 @@ const ui = useUiStore()
 const data = ref<Dashboard | null>(null)
 const loading = ref(true)
 
+// An invitation (not an obligation) to turn the reminders on in this phone; it can be dismissed for good
+const push = usePush()
+const NUDGE_KEY = 'pasanaku-push-nudge'
+const nudgeHidden = ref(false)
+try {
+  nudgeHidden.value = localStorage.getItem(NUDGE_KEY) === 'no'
+} catch {
+  /* shown, nothing to remember */
+}
+function hideNudge() {
+  nudgeHidden.value = true
+  try {
+    localStorage.setItem(NUDGE_KEY, 'no')
+  } catch {
+    /* only for this visit */
+  }
+}
+
 const activeGroups = computed(() => groups.list.filter((g) => g.status === 'activo' || g.status === 'borrador').slice(0, 4))
 
 onMounted(async () => {
   try {
     const [d] = await Promise.all([dashboardApi.get(), groups.loadList()])
     data.value = d
+    void push.refresh()
   } catch (e) {
     ui.error(errorMessage(e, 'No se pudo cargar tu resumen.'))
   } finally {
@@ -37,6 +57,13 @@ onMounted(async () => {
   <div>
     <h1 class="text-3xl font-bold">Hola, {{ auth.user?.display_name }}</h1>
     <p class="mt-1 text-base-content/70">Esto es lo que tienes en tus pasanakus.</p>
+
+    <aside v-if="push.state.value === 'off' && !nudgeHidden && !loading" class="mt-5 flex flex-wrap items-center gap-3 rounded-[14px] border border-primary bg-base-100 p-4" aria-label="Recordatorios">
+      <Icon name="clock" :size="24" />
+      <p class="min-w-0 flex-1 basis-60"><strong>¿Quieres que te avisemos?</strong> Activa los recordatorios en este móvil y te diremos cuándo vence cada aporte.</p>
+      <RouterLink to="/account" class="btn btn-primary min-h-11">Activar</RouterLink>
+      <button type="button" class="btn btn-ghost min-h-11" @click="hideNudge">Ahora no</button>
+    </aside>
 
     <div v-if="loading" class="mt-6 grid gap-4 sm:grid-cols-2">
       <p class="sr-only" role="status">Cargando tu resumen…</p>
@@ -67,6 +94,17 @@ onMounted(async () => {
             <RouterLink :to="{ name: 'group', params: { id: data.next_collection.group.id } }" class="btn btn-outline mt-4 min-h-11">Ver el grupo</RouterLink>
           </template>
           <p v-else class="mt-3 text-base-content/70">Todavía no tienes un cobro programado.</p>
+        </section>
+
+        <section v-if="data.fees_pending.length" class="rounded-[20px] border-2 border-error bg-base-100 p-5 sm:col-span-2" aria-labelledby="fees-pend">
+          <h2 id="fees-pend" class="flex items-center gap-2 text-lg font-bold"><Icon name="alert" /> Multas pendientes</h2>
+          <ul class="mt-2 divide-y divide-base-300">
+            <li v-for="f in data.fees_pending" :key="f.group.id" class="flex flex-wrap items-center justify-between gap-2 py-2">
+              <RouterLink :to="{ name: 'group', params: { id: f.group.id } }" class="link font-medium">{{ f.group.name }}</RouterLink>
+              <span><span class="num font-bold">{{ formatAmount(f.total, f.group.currency) }}</span> <span class="text-sm text-base-content/70">({{ f.count }} {{ f.count === 1 ? 'aporte' : 'aportes' }} con retraso)</span></span>
+            </li>
+          </ul>
+          <p class="mt-2 text-sm text-base-content/70">Se pagan al administrador del grupo, fuera de la app, y él las marca como cobradas.</p>
         </section>
 
         <section class="rounded-[14px] border border-base-300 bg-base-100 p-5">

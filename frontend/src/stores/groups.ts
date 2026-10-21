@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { contributionsApi, groupsApi, roundsApi, type GroupPayload } from '@/api/endpoints'
-import type { ActivityEntry, ContributionStatus, Group, History, OrderMode } from '@/api/types'
+import type { ActivityEntry, ContributionStatus, FeeStatus, Group, History, OrderMode } from '@/api/types'
 
 export const useGroupsStore = defineStore('groups', () => {
   const list = ref<Group[]>([])
@@ -89,8 +89,13 @@ export const useGroupsStore = defineStore('groups', () => {
     await reload(groupId)
   }
 
+  async function setFee(groupId: number, contributionId: number, status: Exclude<FeeStatus, 'sin_multa'>) {
+    await contributionsApi.setFee(contributionId, status)
+    await reload(groupId)
+  }
+
   return {
     list, listLoaded, current, history, activity,
-    loadList, load, loadExtras, reload, create, join, update, newInviteCode, setOrder, start, cancel, leave, closeRound, setContribution,
+    loadList, load, loadExtras, reload, create, join, update, newInviteCode, setOrder, start, cancel, leave, closeRound, setContribution, setFee,
   }
 })

@@ -35,6 +35,36 @@ export const FREQUENCIES = [
 
 export const CURRENCIES = ['EUR', 'USD', 'BOB', 'PEN', 'COP', 'MXN', 'ARS', 'CLP', 'GBP'] as const
 
+export const LATE_FEE_MODES = [
+  { value: 'ninguna', label: 'Sin multa' },
+  { value: 'fija', label: 'Cantidad fija, una sola vez' },
+  { value: 'porcentaje', label: 'Porcentaje del aporte' },
+  { value: 'por_dia', label: 'Cantidad por cada día de retraso' },
+] as const
+
+const decimal = /^\d{1,7}([.,]\d{1,2})?$/
+
+/** Late-fee and reminder rules: used when creating a group and when the admin edits them later. */
+const rulesFields = {
+  late_fee_mode: z.enum(['ninguna', 'fija', 'porcentaje', 'por_dia'], { error: 'Elige el tipo de multa.' }),
+  late_fee_value: z.string().trim(),
+  late_fee_grace_days: z.coerce.number({ error: 'Escribe los días de gracia.' }).int('Debe ser un número entero.').min(0, 'No puede ser negativo.').max(30, 'El máximo son 30 días.'),
+  late_fee_cap: z.string().trim(),
+  reminders_enabled: z.boolean(),
+  reminder_days_before: z.coerce.number({ error: 'Elige los días de antelación.' }).int().min(0, 'No puede ser negativo.').max(14, 'El máximo son 14 días.'),
+}
+
+type Rules = { late_fee_mode: string; late_fee_value: string; late_fee_cap: string }
+const checkRules = (g: Rules, ctx: z.RefinementCtx) => {
+  if (g.late_fee_mode === 'ninguna') return
+  const value = Number(g.late_fee_value.replace(',', '.'))
+  if (!decimal.test(g.late_fee_value) || value <= 0) ctx.addIssue({ code: 'custom', path: ['late_fee_value'], message: 'Indica cuánto es la multa, por ejemplo 5 o 2,50.' })
+  else if (g.late_fee_mode === 'porcentaje' && value > 100) ctx.addIssue({ code: 'custom', path: ['late_fee_value'], message: 'Un porcentaje no puede pasar de 100.' })
+  if (g.late_fee_cap && (!decimal.test(g.late_fee_cap) || Number(g.late_fee_cap.replace(',', '.')) <= 0)) ctx.addIssue({ code: 'custom', path: ['late_fee_cap'], message: 'El máximo debe ser una cantidad mayor que 0, o déjalo vacío.' })
+}
+
+export const rulesSchema = z.object(rulesFields).superRefine(checkRules)
+
 export const groupSchema = z.object({
   name: text('el nombre', 3, 80),
   description: z.string().trim().max(300, 'La descripción no puede superar 300 caracteres.'),
@@ -56,7 +86,9 @@ export const groupSchema = z.object({
     .min(2, 'Hacen falta al menos 2 participantes.')
     .max(50, 'El máximo es 50 participantes.'),
   allows_self_payment: z.boolean(),
+  ...rulesFields,
 })
+  .superRefine(checkRules)
 
 export const joinSchema = z.object({
   code: z

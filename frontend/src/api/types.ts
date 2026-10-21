@@ -3,6 +3,8 @@ export type Frequency = 'semanal' | 'quincenal' | 'mensual'
 export type RoundStatus = 'pendiente' | 'en_curso' | 'cerrada'
 export type ContributionStatus = 'pendiente' | 'pagado' | 'retrasado'
 export type OrderMode = 'random' | 'manual'
+export type LateFeeMode = 'ninguna' | 'fija' | 'porcentaje' | 'por_dia'
+export type FeeStatus = 'sin_multa' | 'pendiente' | 'cobrada' | 'perdonada'
 
 export interface UserBrief {
   id: number
@@ -31,6 +33,8 @@ export interface Contribution {
   status: ContributionStatus
   paid_at: string | null
   recorded_by: UserBrief | null
+  late_fee: string
+  fee_status: FeeStatus
 }
 
 export interface Round {
@@ -68,6 +72,14 @@ export interface Group {
   members_count: number
   rounds_total: number
   current_round: Round | null
+  late_fee_mode: LateFeeMode
+  late_fee_value: string
+  late_fee_grace_days: number
+  late_fee_cap: string | null
+  reminders_enabled: boolean
+  reminder_days_before: number
+  fees_pending_total: string
+  fees_collected_total: string
 }
 
 export interface ActivityEntry {
@@ -94,8 +106,16 @@ export interface Dashboard {
     amount: string
     date: string
   } | null
+  fees_pending: { group: { id: number; name: string; currency: string }; count: number; total: string }[]
   total_contributed: string
   total_received: string
+}
+
+export interface PushDevice {
+  id: number
+  endpoint: string
+  device: string
+  created_at: string
 }
 
 export interface History {

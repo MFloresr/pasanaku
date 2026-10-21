@@ -1,0 +1,16 @@
+{
+  "name": "Pasanaku",
+  "short_name": "Pasanaku",
+  "description": "Organiza tu pasanaku: turnos de cobro, aportes y recordatorios. No maneja dinero.",
+  "lang": "es",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#12163C",
+  "theme_color": "#232A6B",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

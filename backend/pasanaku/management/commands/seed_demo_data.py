@@ -34,10 +34,11 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--password", help="Contraseña de las cuentas de ejemplo (por defecto DEMO_PASSWORD o una aleatoria)")
         parser.add_argument("--reset", action="store_true", help="Borra antes los datos de ejemplo")
+        parser.add_argument("--con-admin", action="store_true", help="Crea también el superusuario demo_root para entrar en el panel de administración (solo desarrollo)")
 
     @transaction.atomic
-    def handle(self, *args, password=None, reset=False, **options):
-        usernames = [u for u, _ in USERS]
+    def handle(self, *args, password=None, reset=False, con_admin=False, **options):
+        usernames = [u for u, _ in USERS] + ["demo_root"]
         if reset:
             Group.objects.filter(admin__username__in=usernames).delete()
             User.objects.filter(username__in=usernames).delete()
@@ -51,7 +52,10 @@ class Command(BaseCommand):
             user = User.objects.create_user(username=username, email=f"{username}@example.com", password=password, first_name=first_name)
             Profile.objects.create(user=user)
             users[username] = user
-        admin, others = users["demo_admin"], [users[u] for u in usernames[1:]]
+        admin, others = users["demo_admin"], [users[u] for u, _ in USERS[1:]]
+        if con_admin:
+            root = User.objects.create_superuser(username="demo_root", email="demo_root@example.com", password=password, first_name="Panel")
+            Profile.objects.create(user=root)
         today = timezone.localdate()
 
         # 1. Draft group with the four participants, ready to be started
@@ -67,7 +71,8 @@ class Command(BaseCommand):
         running = services.create_group(
             admin,
             {"name": "Pasanaku en marcha", "description": "Ronda 1 cerrada y ronda 2 en curso.", "amount": Decimal("50.00"), "currency": "EUR",
-             "frequency": Group.Frequency.WEEKLY, "start_date": today - timedelta(days=7), "max_participants": 4, "allows_self_payment": True},
+             "frequency": Group.Frequency.WEEKLY, "start_date": today - timedelta(days=10), "max_participants": 4, "allows_self_payment": True,
+             "reminders_enabled": True, "reminder_days_before": 2},
         )
         for user in others:
             services.join_group(user, running.invite_code)
@@ -79,13 +84,18 @@ class Command(BaseCommand):
         for contribution in first.contributions.all():
             services.update_contribution(contribution, admin, Contribution.Status.PAID)
         services.close_round(first, admin)
+        # Late-fee rules of the example group (set now so the pretend payments of round 1 above are not fined)
+        Group.objects.filter(pk=running.pk).update(late_fee_mode=Group.LateFeeMode.FIXED, late_fee_value=Decimal("5.00"), late_fee_grace_days=1)
         second.refresh_from_db()  # closing round 1 opened round 2
         paid, late, *_ = second.contributions.all()
         services.update_contribution(paid, admin, Contribution.Status.PAID)
         services.update_contribution(late, admin, Contribution.Status.LATE)
+        services.assess_late_fees()  # what the daily job does: the overdue ones get their fee
 
         self.stdout.write(self.style.SUCCESS("Datos de ejemplo creados."))
-        self.stdout.write(f"Usuarios: {', '.join(usernames)}  (el administrador es demo_admin)")
+        self.stdout.write(f"Usuarios: {', '.join(u for u, _ in USERS)}  (el administrador es demo_admin)")
+        if con_admin:
+            self.stdout.write("Panel de administración: usuario demo_root (misma contraseña)")
         if generated:
             self.stdout.write(f"Contraseña generada (cópiala ahora, no se vuelve a mostrar): {password}")
         self.stdout.write(f"Código del grupo sin iniciar: {draft.invite_code}")

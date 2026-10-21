@@ -27,8 +27,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "corsheaders",
     "rest_framework",
-    "accounts",
-    "pasanaku",
+    "accounts.apps.AccountsConfig",
+    "pasanaku.apps.PasanakuConfig",
 ]
 
 MIDDLEWARE = [
@@ -81,6 +81,14 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # CORS only for the frontend origin
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
+
+# Push notifications (reminders on the phone). Generate the pair with: python manage.py generate_vapid_keys
+VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", default="")
+VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY", default="")
+VAPID_CLAIM_EMAIL = env("VAPID_CLAIM_EMAIL", default="mailto:admin@example.com")  # contact for the push services
+
+# Address of the admin panel (change it in production so it is not the first place bots look)
+ADMIN_URL = env("ADMIN_URL", default="admin/")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],

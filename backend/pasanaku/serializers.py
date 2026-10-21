@@ -34,12 +34,16 @@ class ContributionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Contribution
-        fields = ["id", "round", "membership", "amount", "status", "paid_at", "recorded_by"]
+        fields = ["id", "round", "membership", "amount", "status", "paid_at", "recorded_by", "late_fee", "fee_status"]
         read_only_fields = fields
 
 
 class ContributionUpdateSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=Contribution.Status.choices)
+
+
+class FeeStatusSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=[(Contribution.FeeStatus.PENDING, "pendiente"), (Contribution.FeeStatus.COLLECTED, "cobrada"), (Contribution.FeeStatus.WAIVED, "perdonada")])
 
 
 class RoundSerializer(serializers.ModelSerializer):
@@ -79,6 +83,8 @@ class GroupSerializer(serializers.ModelSerializer):
     rounds_total = serializers.SerializerMethodField()
     members_count = serializers.SerializerMethodField()
     invite_code = serializers.SerializerMethodField()
+    fees_pending_total = serializers.SerializerMethodField()
+    fees_collected_total = serializers.SerializerMethodField()
 
     class Meta:
         model = Group
@@ -86,6 +92,8 @@ class GroupSerializer(serializers.ModelSerializer):
             "id", "name", "description", "admin", "amount", "currency", "frequency", "start_date", "status", "invite_code",
             "max_participants", "allows_self_payment", "created_at", "is_admin", "my_membership_id", "members", "members_count",
             "rounds_total", "current_round",
+            "late_fee_mode", "late_fee_value", "late_fee_grace_days", "late_fee_cap", "reminders_enabled", "reminder_days_before",
+            "fees_pending_total", "fees_collected_total",
         ]
         read_only_fields = fields
 
@@ -108,6 +116,16 @@ class GroupSerializer(serializers.ModelSerializer):
     def get_invite_code(self, group):
         return group.invite_code if self.get_is_admin(group) else None
 
+    def _fees(self, group, fee_status) -> str:
+        total = sum((c.late_fee for r in group.rounds.all() for c in r.contributions.all() if c.fee_status == fee_status), Decimal("0"))
+        return f"{total:.2f}"
+
+    def get_fees_pending_total(self, group) -> str:
+        return self._fees(group, Contribution.FeeStatus.PENDING)
+
+    def get_fees_collected_total(self, group) -> str:
+        return self._fees(group, Contribution.FeeStatus.COLLECTED)
+
     def get_rounds_total(self, group) -> int:
         return len(group.rounds.all())
 
@@ -128,12 +146,19 @@ class ActivitySerializer(serializers.ModelSerializer):
 class GroupWriteSerializer(serializers.ModelSerializer):
     """Create (everything) and edit (the fixed terms only while the group is a draft)."""
 
-    TERMS_FIELDS = ("amount", "currency", "frequency", "start_date", "max_participants")
+    TERMS_FIELDS = ("amount", "currency", "frequency", "start_date", "max_participants", "late_fee_mode", "late_fee_value", "late_fee_grace_days", "late_fee_cap")
 
     class Meta:
         model = Group
-        fields = ["name", "description", "amount", "currency", "frequency", "start_date", "max_participants", "allows_self_payment"]
-        extra_kwargs = {"description": {"required": False}, "currency": {"required": False}, "allows_self_payment": {"required": False}}
+        fields = [
+            "name", "description", "amount", "currency", "frequency", "start_date", "max_participants", "allows_self_payment",
+            "late_fee_mode", "late_fee_value", "late_fee_grace_days", "late_fee_cap", "reminders_enabled", "reminder_days_before",
+        ]
+        extra_kwargs = {
+            "description": {"required": False}, "currency": {"required": False}, "allows_self_payment": {"required": False},
+            "late_fee_mode": {"required": False}, "late_fee_value": {"required": False}, "late_fee_grace_days": {"required": False}, "late_fee_cap": {"required": False, "allow_null": True},
+            "reminders_enabled": {"required": False}, "reminder_days_before": {"required": False},
+        }
 
     def validate_name(self, value):
         value = value.strip()
@@ -157,6 +182,26 @@ class GroupWriteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(f"El número de participantes debe estar entre 2 y {MAX_PARTICIPANTS}.")
         return value
 
+    def validate_late_fee_value(self, value):
+        if value < 0 or value > MAX_AMOUNT:
+            raise serializers.ValidationError(f"El valor de la multa debe estar entre 0 y {MAX_AMOUNT:,.0f}.")
+        return value
+
+    def validate_late_fee_grace_days(self, value):
+        if value > 30:
+            raise serializers.ValidationError("Los días de gracia no pueden pasar de 30.")
+        return value
+
+    def validate_late_fee_cap(self, value):
+        if value is not None and (value <= 0 or value > MAX_AMOUNT):
+            raise serializers.ValidationError("El máximo de la multa debe ser mayor que 0.")
+        return value
+
+    def validate_reminder_days_before(self, value):
+        if value > 14:
+            raise serializers.ValidationError("Los recordatorios pueden anticiparse como mucho 14 días.")
+        return value
+
     def validate_start_date(self, value):
         if value < timezone.localdate():
             raise serializers.ValidationError("La fecha de inicio no puede estar en el pasado.")
@@ -171,11 +216,44 @@ class GroupWriteSerializer(serializers.ModelSerializer):
             members = sum(1 for m in group.memberships.all() if m.is_active)
             if "max_participants" in attrs and attrs["max_participants"] < members:
                 raise serializers.ValidationError({"max_participants": f"Ya hay {members} participantes en el grupo."})
+        self._check_late_fee(attrs)
         return attrs
+
+    def _check_late_fee(self, attrs):
+        """The late-fee rules must make sense together (mode, value, cap), counting what the group already has."""
+        keys = ("late_fee_mode", "late_fee_value", "late_fee_cap")
+        current = {k: getattr(self.instance, k) for k in keys} if self.instance else {"late_fee_mode": Group.LateFeeMode.NONE, "late_fee_value": Decimal("0"), "late_fee_cap": None}
+        mode, value, cap = (attrs.get(k, current[k]) for k in keys)
+        if mode == Group.LateFeeMode.NONE:
+            attrs.update(late_fee_value=Decimal("0"), late_fee_cap=None)  # no fee: nothing else to remember
+            return
+        if value <= 0:
+            raise serializers.ValidationError({"late_fee_value": "Indica cuánto es la multa."})
+        if mode == Group.LateFeeMode.PERCENT and value > 100:
+            raise serializers.ValidationError({"late_fee_value": "Un porcentaje no puede pasar de 100."})
 
 
 class JoinSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=20)
+
+
+class PushKeysSerializer(serializers.Serializer):
+    p256dh = serializers.CharField(max_length=200)
+    auth = serializers.CharField(max_length=100)
+
+
+class PushSubscribeSerializer(serializers.Serializer):
+    endpoint = serializers.URLField(max_length=600)
+    keys = PushKeysSerializer()
+
+    def validate_endpoint(self, value):
+        if not value.startswith("https://"):
+            raise serializers.ValidationError("La dirección del servicio push debe ser https.")
+        return value
+
+
+class PushUnsubscribeSerializer(serializers.Serializer):
+    endpoint = serializers.URLField(max_length=600)
 
 
 class StartSerializer(serializers.Serializer):

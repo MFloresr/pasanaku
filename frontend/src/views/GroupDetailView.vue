@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import type { Contribution, ContributionStatus, Membership, OrderMode } from '@/api/types'
+import { fieldErrors, rulesSchema } from '@/api/schemas'
+import type { Contribution, ContributionStatus, FeeStatus, Group, Membership, OrderMode } from '@/api/types'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ContributionRow from '@/components/ContributionRow.vue'
 import CopyCodeButton from '@/components/CopyCodeButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import FeeRulesCard from '@/components/FeeRulesCard.vue'
 import Icon from '@/components/Icon.vue'
+import LateFeeFields, { type RulesForm } from '@/components/LateFeeFields.vue'
 import ParticipantList from '@/components/ParticipantList.vue'
 import RoundCard from '@/components/RoundCard.vue'
 import SkeletonCard from '@/components/SkeletonCard.vue'
@@ -14,8 +17,9 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import TurnWheel, { type WheelSegment } from '@/components/TurnWheel.vue'
 import { useGroupsStore } from '@/stores/groups'
 import { useUiStore } from '@/stores/ui'
-import { errorMessage } from '@/utils/errors'
-import { FREQUENCY_LABEL, activityLabel, formatAmount, formatDate, formatDateTime } from '@/utils/format'
+import { apiFieldErrors, errorMessage } from '@/utils/errors'
+import { FEE_STATUS_LABEL, FREQUENCY_LABEL, activityLabel, formatAmount, formatDate, formatDateTime } from '@/utils/format'
+import { focusFirstError } from '@/utils/focus'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -217,6 +221,69 @@ async function toggleSelfPayment() {
     busy.value = false
   }
 }
+
+// --- Late fees: the admin collects or waives each one ----------------------------------------
+
+async function setFee(c: Contribution, status: Exclude<FeeStatus, 'sin_multa'>) {
+  busyContribution.value = c.id
+  try {
+    await store.setFee(groupId.value, c.id, status)
+    ui.success(status === 'cobrada' ? `Multa de ${c.membership.user.display_name} marcada como cobrada.` : status === 'perdonada' ? `Multa de ${c.membership.user.display_name} perdonada.` : 'Multa dejada como pendiente.')
+  } catch (e) {
+    ui.error(errorMessage(e))
+    await load()
+  } finally {
+    busyContribution.value = null
+  }
+}
+
+// --- Rules of the group (fees and reminders), edited by the admin ---------------------------
+
+const rules = reactive<RulesForm>({ late_fee_mode: 'ninguna', late_fee_value: '', late_fee_grace_days: 0, late_fee_cap: '', reminders_enabled: true, reminder_days_before: 2 })
+const ruleErrors = ref<Record<string, string>>({})
+const savingRules = ref(false)
+
+function loadRules(g: Group) {
+  rules.late_fee_mode = g.late_fee_mode
+  rules.late_fee_value = g.late_fee_mode === 'ninguna' ? '' : String(Number(g.late_fee_value))
+  rules.late_fee_grace_days = g.late_fee_grace_days
+  rules.late_fee_cap = g.late_fee_cap ? String(Number(g.late_fee_cap)) : ''
+  rules.reminders_enabled = g.reminders_enabled
+  rules.reminder_days_before = g.reminder_days_before
+}
+// Only what the server says resets the form, so a reload after another action never erases what the admin is typing
+watch(
+  () => group.value && [group.value.id, group.value.late_fee_mode, group.value.late_fee_value, group.value.late_fee_grace_days, group.value.late_fee_cap, group.value.reminders_enabled, group.value.reminder_days_before].join('|'),
+  () => group.value && loadRules(group.value),
+  { immediate: true },
+)
+
+async function saveRules() {
+  const g = group.value
+  if (!g) return
+  ruleErrors.value = {}
+  const parsed = rulesSchema.safeParse(rules)
+  if (!parsed.success) {
+    ruleErrors.value = fieldErrors(parsed.error)
+    return focusFirstError(ruleErrors.value)
+  }
+  const d = parsed.data
+  const sinMulta = d.late_fee_mode === 'ninguna'
+  savingRules.value = true
+  try {
+    // Once the pasanaku has started only the reminders can change: the fee rules stay as everyone agreed
+    await store.update(g.id, g.status === 'borrador'
+      ? { late_fee_mode: d.late_fee_mode, late_fee_value: sinMulta ? '0' : d.late_fee_value.replace(',', '.'), late_fee_grace_days: d.late_fee_grace_days, late_fee_cap: sinMulta || !d.late_fee_cap ? null : d.late_fee_cap.replace(',', '.'), reminders_enabled: d.reminders_enabled, reminder_days_before: d.reminder_days_before }
+      : { reminders_enabled: d.reminders_enabled, reminder_days_before: d.reminder_days_before })
+    ui.success('Reglas guardadas.')
+  } catch (e) {
+    ruleErrors.value = apiFieldErrors(e)
+    if (Object.keys(ruleErrors.value).length) focusFirstError(ruleErrors.value)
+    else ui.error(errorMessage(e))
+  } finally {
+    savingRules.value = false
+  }
+}
 </script>
 
 <template>
@@ -260,6 +327,20 @@ async function toggleSelfPayment() {
           <dd class="font-semibold">{{ formatDate(group.start_date) }}</dd>
         </div>
       </dl>
+
+      <FeeRulesCard :group="group" />
+
+      <details v-if="group.is_admin && (isDraft || group.status === 'activo')" class="mt-3 rounded-[14px] border border-base-300 bg-base-100 p-4">
+        <summary class="min-h-11 cursor-pointer font-medium text-primary">{{ isDraft ? 'Cambiar las reglas de multas y avisos' : 'Cambiar los recordatorios' }}</summary>
+        <form class="mt-3" novalidate @submit.prevent="saveRules">
+          <LateFeeFields :form="rules" :errors="ruleErrors" :amount="group.amount" :currency="group.currency" :show-fees="isDraft" />
+          <p v-if="!isDraft" class="mb-3 text-sm text-base-content/70">Las reglas de la multa ya no se pueden cambiar porque el pasanaku está en marcha.</p>
+          <button type="submit" class="btn btn-primary min-h-11" :disabled="savingRules">
+            <span v-if="savingRules" class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+            {{ savingRules ? 'Guardando…' : 'Guardar reglas' }}
+          </button>
+        </form>
+      </details>
 
       <!-- DRAFT -->
       <template v-if="isDraft">
@@ -337,7 +418,9 @@ async function toggleSelfPayment() {
                 :is-mine="c.membership.id === group.my_membership_id"
                 :mode="rowMode(c)"
                 :busy="busyContribution === c.id"
+                :can-manage-fee="group.is_admin"
                 @set="(status) => setContribution(c, status)"
+                @fee="(status) => setFee(c, status)"
               />
             </ul>
             <p v-if="group.is_admin" class="mt-3 text-sm text-base-content/70">Marca un aporte como pagado cuando el dinero ya se haya entregado fuera de la app.</p>
@@ -386,7 +469,10 @@ async function toggleSelfPayment() {
               <ul class="divide-y divide-base-300">
                 <li v-for="c in r.contributions" :key="c.id" class="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span>{{ c.membership.user.display_name }}<span v-if="c.paid_at" class="text-sm text-base-content/70"> · {{ formatDateTime(c.paid_at) }}</span></span>
-                  <StatusBadge kind="contribution" :status="c.status" />
+                  <span class="flex flex-wrap items-center gap-2">
+                    <span v-if="c.fee_status !== 'sin_multa'" class="text-sm text-base-content/80">{{ FEE_STATUS_LABEL[c.fee_status] }}: <span class="num">{{ formatAmount(c.late_fee, group.currency) }}</span></span>
+                    <StatusBadge kind="contribution" :status="c.status" />
+                  </span>
                 </li>
               </ul>
             </details>

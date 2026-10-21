@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from pasanaku.exceptions import BusinessRuleError
-from pasanaku.models import ActivityLog, Contribution, Group, Membership
+from pasanaku.models import ActivityLog, Contribution, Group, Membership, PushSubscription
 
 from .models import Profile
 
@@ -31,6 +31,7 @@ def export_user_data(user) -> dict:
             "language": profile.language if profile else "",
             "privacy_policy_accepted_at": profile.privacy_accepted_at.isoformat() if profile and profile.privacy_accepted_at else None,
         },
+        "push_devices": [{"device": s.user_agent, "enabled_at": s.created_at.isoformat()} for s in PushSubscription.objects.filter(user=user)],
         "groups_administered": [{"id": g.id, "name": g.name, "status": g.status} for g in Group.objects.filter(admin=user)],
         "memberships": [
             {"group": m.group.name, "group_id": m.group_id, "turn": m.order, "joined_at": m.joined_at.isoformat(), "active": m.is_active}
@@ -43,6 +44,8 @@ def export_user_data(user) -> dict:
                 "amount": str(c.amount),
                 "currency": c.round.group.currency,
                 "status": c.status,
+                "late_fee": str(c.late_fee),
+                "late_fee_status": c.fee_status,
                 "paid_at": c.paid_at.isoformat() if c.paid_at else None,
             }
             for c in contributions
@@ -76,6 +79,7 @@ def delete_account(user, password: str) -> None:
     # Still in draft groups as a plain member: leave them
     Membership.objects.filter(user=user, group__status=Group.Status.DRAFT, is_active=True).update(is_active=False, order=None)
 
+    PushSubscription.objects.filter(user=user).delete()  # the phones stop receiving reminders
     Profile.objects.filter(user=user).update(phone="", avatar_url="", privacy_accepted_at=None)
     user.username = f"deleted-{user.pk}"
     user.email = ""

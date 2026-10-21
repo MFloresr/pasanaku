@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { CURRENCIES, FREQUENCIES, fieldErrors, groupSchema } from '@/api/schemas'
 import FormField from '@/components/FormField.vue'
 import Icon from '@/components/Icon.vue'
+import LateFeeFields from '@/components/LateFeeFields.vue'
 import { useGroupsStore } from '@/stores/groups'
 import { useUiStore } from '@/stores/ui'
 import { apiFieldErrors, errorMessage } from '@/utils/errors'
@@ -27,6 +28,12 @@ const form = reactive({
   start_date: isoToday(),
   max_participants: 6,
   allows_self_payment: false,
+  late_fee_mode: 'ninguna' as const,
+  late_fee_value: '',
+  late_fee_grace_days: 0,
+  late_fee_cap: '',
+  reminders_enabled: true,
+  reminder_days_before: 2,
 })
 const errors = ref<Record<string, string>>({})
 const formError = ref('')
@@ -39,7 +46,14 @@ async function submit() {
   if (!parsed.success) return focusFirstError(errors.value)
   busy.value = true
   try {
-    const group = await groups.create({ ...parsed.data, amount: parsed.data.amount.replace(',', '.') })
+    const d = parsed.data
+    const sinFee = d.late_fee_mode === 'ninguna'
+    const group = await groups.create({
+      ...d,
+      amount: d.amount.replace(',', '.'),
+      late_fee_value: sinFee ? '0' : d.late_fee_value.replace(',', '.'),
+      late_fee_cap: sinFee || !d.late_fee_cap ? null : d.late_fee_cap.replace(',', '.'),
+    })
     ui.success('Pasanaku creado. Ahora invita a los participantes con el código.')
     await router.push({ name: 'group', params: { id: group.id } })
   } catch (e) {
@@ -101,6 +115,8 @@ async function submit() {
           <span class="block text-sm text-base-content/70">Si no lo activas, solo el administrador marca los aportes como pagados.</span>
         </span>
       </label>
+
+      <LateFeeFields :form="form" :errors="errors" :amount="form.amount" :currency="form.currency" />
 
       <p class="mb-4 flex gap-2 rounded-[10px] bg-base-200 p-3 text-sm"><Icon name="info" :size="18" /> Pasanaku no mueve dinero: el dinero se entrega fuera de la app y aquí solo se marca como pagado.</p>
 
