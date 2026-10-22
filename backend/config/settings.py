@@ -118,6 +118,7 @@ EMAIL_TIMEOUT = 15
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Pasanaku <no-reply@localhost>")
 # Where the buttons of the e-mails lead (the address of the frontend)
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173")
+PASSWORD_RESET_TIMEOUT = 60 * 60  # the recovery link works for one hour
 
 # Address of the admin panel (change it in production so it is not the first place bots look)
 ADMIN_URL = env("ADMIN_URL", default="admin/")
@@ -125,7 +126,7 @@ ADMIN_URL = env("ADMIN_URL", default="admin/")
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_THROTTLE_RATES": {"auth": "30/hour", "export": "30/hour"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "30/hour", "export": "30/hour", "password_reset": "10/hour"},
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "EXCEPTION_HANDLER": "pasanaku.exceptions.api_exception_handler",
 }

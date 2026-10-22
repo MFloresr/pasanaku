@@ -45,6 +45,7 @@ async function submit() {
       <FormField id="password" label="Contraseña" :error="errors.password" v-slot="{ describedBy, invalid }">
         <input id="password" v-model="form.password" name="password" type="password" class="input input-bordered w-full min-h-11" :class="{ 'input-error': invalid }" autocomplete="current-password" :aria-invalid="invalid" :aria-describedby="describedBy" />
       </FormField>
+      <p class="mb-3 text-sm"><RouterLink to="/forgot-password" class="link link-primary">¿Has olvidado tu contraseña?</RouterLink></p>
       <button type="submit" class="btn btn-primary mt-2 w-full min-h-12" :disabled="busy">
         <span v-if="busy" class="loading loading-spinner loading-sm" aria-hidden="true"></span>
         {{ busy ? 'Entrando…' : 'Entrar' }}

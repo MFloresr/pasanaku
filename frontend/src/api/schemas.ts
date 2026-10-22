@@ -14,6 +14,17 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Escribe tu contraseña.'),
 })
 
+export const forgotSchema = z.object({
+  email: z.string().trim().max(254).pipe(z.email('Escribe un correo válido, por ejemplo nombre@dominio.com.')),
+})
+
+export const resetSchema = z
+  .object({
+    password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.'),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Las dos contraseñas deben ser iguales.' })
+
 export const registerSchema = z.object({
   username: z
     .string()

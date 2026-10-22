@@ -31,6 +31,9 @@ export const authApi = {
   /** The API accepts either `email` or `username`. */
   login: async (login: string, password: string) =>
     (await http.post<Tokens>('/auth/login/', login.includes('@') ? { email: login, password } : { username: login, password })).data,
+  requestPasswordReset: async (email: string) => (await http.post<{ detail: string }>('/auth/password-reset/', { email })).data,
+  resetPassword: async (uid: string, token: string, password: string) =>
+    (await http.post<{ detail: string }>('/auth/password-reset/confirm/', { uid, token, password })).data,
   me: async () => (await http.get<User>('/auth/me/')).data,
   update: async (data: { first_name?: string; profile?: { phone?: string } }) => (await http.patch<User>('/auth/me/', data)).data,
   /** Everything we hold about the user, as a JSON file to save. */

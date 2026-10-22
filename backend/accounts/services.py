@@ -87,3 +87,61 @@ def delete_account(user, password: str) -> None:
     user.is_active = False
     user.set_unusable_password()
     user.save()
+
+
+# --- Password recovery ------------------------------------------------------------------------
+# No table of its own: the token is signed with the user's current password hash and last login, so it
+# stops working as soon as the password changes, and it expires by itself (PASSWORD_RESET_TIMEOUT).
+
+import logging  # noqa: E402
+
+from django.conf import settings  # noqa: E402
+from django.contrib.auth.password_validation import validate_password  # noqa: E402
+from django.contrib.auth.tokens import default_token_generator  # noqa: E402
+from django.core.exceptions import ValidationError as DjangoValidationError  # noqa: E402
+from django.core.mail import EmailMultiAlternatives  # noqa: E402
+from django.template.loader import render_to_string  # noqa: E402
+from django.utils.encoding import force_bytes, force_str  # noqa: E402
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode  # noqa: E402
+
+logger = logging.getLogger(__name__)
+
+
+def send_password_reset(email: str) -> None:
+    """Sends the recovery link if the address belongs to an account. The caller answers the same either way."""
+    if not settings.DEBUG and settings.EMAIL_BACKEND.endswith("console.EmailBackend"):
+        logger.warning("Recuperación de contraseña pedida, pero el servidor no tiene correo configurado.")
+        return
+    for user in User.objects.filter(email__iexact=email.strip(), is_active=True):
+        if not user.has_usable_password():  # anonymised accounts
+            continue
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?uid={uid}&token={default_token_generator.make_token(user)}"
+        context = {"name": user.first_name or user.username, "link": link, "minutes": settings.PASSWORD_RESET_TIMEOUT // 60}
+        try:
+            message = EmailMultiAlternatives(
+                subject="Restablece tu contraseña de Pasanaku",
+                body=render_to_string("pasanaku/email/password_reset.txt", context),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[user.email],
+            )
+            message.attach_alternative(render_to_string("pasanaku/email/password_reset.html", context), "text/html")
+            message.send()
+        except Exception:  # SMTP down: the answer must not reveal whether the account exists
+            logger.exception("No se pudo enviar el correo de recuperación al usuario %s", user.pk)
+
+
+def reset_password(uid: str, token: str, password: str) -> None:
+    invalid = BusinessRuleError("El enlace no es válido o ha caducado. Pide uno nuevo.", status_code=400, code="invalid_reset_link")
+    try:
+        user = User.objects.get(pk=force_str(urlsafe_base64_decode(uid)), is_active=True)
+    except (User.DoesNotExist, ValueError, TypeError, OverflowError):
+        raise invalid from None
+    if not default_token_generator.check_token(user, token):
+        raise invalid
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as error:
+        raise BusinessRuleError(" ".join(error.messages), status_code=400, code="weak_password") from None
+    user.set_password(password)
+    user.save(update_fields=["password"])

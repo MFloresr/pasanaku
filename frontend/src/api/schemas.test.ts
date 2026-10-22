@@ -95,3 +95,17 @@ describe('late-fee and reminder rules', () => {
     expect(groupSchema.safeParse({ ...group, late_fee_mode: 'fija', late_fee_value: '5' }).success).toBe(true)
   })
 })
+
+describe('password recovery forms', () => {
+  it('needs a valid e-mail', async () => {
+    const { forgotSchema } = await import('./schemas')
+    expect(forgotSchema.safeParse({ email: 'no' }).success).toBe(false)
+    expect(forgotSchema.safeParse({ email: 'ana@example.com' }).success).toBe(true)
+  })
+  it('needs two equal passwords of 8+ characters', async () => {
+    const { resetSchema } = await import('./schemas')
+    expect(resetSchema.safeParse({ password: 'corta', confirm: 'corta' }).success).toBe(false)
+    expect(resetSchema.safeParse({ password: 'Clave-larga-1', confirm: 'otra-distinta' }).success).toBe(false)
+    expect(resetSchema.safeParse({ password: 'Clave-larga-1', confirm: 'Clave-larga-1' }).success).toBe(true)
+  })
+})

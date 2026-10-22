@@ -16,6 +16,8 @@ export const router = createRouter({
     { path: '/', redirect: '/dashboard' },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true, title: 'Entrar' } },
     { path: '/register', name: 'register', component: () => import('@/views/RegisterView.vue'), meta: { public: true, title: 'Crear cuenta' } },
+    { path: '/forgot-password', name: 'forgot-password', component: () => import('@/views/ForgotPasswordView.vue'), meta: { public: true, title: 'Recuperar contraseña' } },
+    { path: '/reset-password', name: 'reset-password', component: () => import('@/views/ResetPasswordView.vue'), meta: { open: true, title: 'Nueva contraseña' } },
     { path: '/dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: 'Inicio' } },
     { path: '/groups', name: 'groups', component: () => import('@/views/GroupsView.vue'), meta: { title: 'Mis pasanakus' } },
     { path: '/groups/new', name: 'group-new', component: () => import('@/views/NewGroupView.vue'), meta: { title: 'Nuevo pasanaku' } },
