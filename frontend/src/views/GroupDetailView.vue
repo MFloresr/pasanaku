@@ -127,8 +127,44 @@ const canStart = computed(() => (group.value?.members_count ?? 0) >= 2 && (order
 
 // --- Confirmations and actions ---------------------------------------------------------------
 
-type ConfirmKind = 'start' | 'order' | 'close' | 'cancel' | 'leave' | 'code'
+type ConfirmKind = 'start' | 'order' | 'close' | 'cancel' | 'leave' | 'code' | 'remove'
 const confirmKind = ref<ConfirmKind | null>(null)
+const memberToRemove = ref<Membership | null>(null)
+
+function askRemove(member: Membership) {
+  memberToRemove.value = member
+  confirmKind.value = 'remove'
+}
+
+// --- Number of people (draft only) -----------------------------------------------------------
+
+const seats = ref(2)
+const seatsError = ref('')
+watch(() => group.value?.max_participants, (n) => n && (seats.value = n), { immediate: true })
+const seatsDirty = computed(() => !!group.value && seats.value !== group.value.max_participants)
+
+async function saveSeats() {
+  const g = group.value
+  if (!g) return
+  seatsError.value = ''
+  if (!Number.isInteger(seats.value) || seats.value < 2 || seats.value > 50) {
+    seatsError.value = 'Pon un número entre 2 y 50.'
+    return
+  }
+  if (seats.value < g.members_count) {
+    seatsError.value = `Ya hay ${g.members_count} personas en el grupo: quita a alguien antes de bajar el número.`
+    return
+  }
+  busy.value = true
+  try {
+    await store.update(g.id, { max_participants: seats.value })
+    ui.success(`Ahora el grupo es de ${seats.value} personas.`)
+  } catch (e) {
+    seatsError.value = errorMessage(e)
+  } finally {
+    busy.value = false
+  }
+}
 
 const CONFIRM = computed(() => {
   const g = group.value
@@ -148,6 +184,12 @@ const CONFIRM = computed(() => {
     },
     cancel: { title: 'Cancelar el grupo', text: 'El grupo se cancelará y nadie podrá unirse. No se puede deshacer.', label: 'Cancelar grupo', danger: true },
     leave: { title: 'Salir del grupo', text: 'Dejarás de ver este pasanaku. Podrás volver a entrar con el código mientras no haya empezado.', label: 'Salir del grupo', danger: true },
+    remove: {
+      title: `Quitar a ${memberToRemove.value?.user.display_name ?? 'este participante'}`,
+      text: 'Dejará de ver el grupo y su sitio quedará libre. Si quieres que no pueda volver a entrar con el enlace que ya compartiste, genera después un código nuevo.',
+      label: 'Quitar del grupo',
+      danger: true,
+    },
     code: { title: 'Generar un código nuevo', text: 'El código anterior dejará de funcionar. Quien ya esté dentro del grupo no se ve afectado.', label: 'Generar código', danger: false },
   }
 })
@@ -180,6 +222,11 @@ async function confirmAction() {
       return run(() => store.cancel(id), 'Grupo cancelado.')
     case 'code':
       return run(() => store.newInviteCode(id), 'Código nuevo generado.')
+    case 'remove': {
+      const member = memberToRemove.value
+      if (!member) return
+      return run(() => store.removeMember(id, member.id), `${member.user.display_name} ya no está en el grupo.`)
+    }
     case 'leave': {
       busy.value = true
       try {
@@ -347,8 +394,8 @@ async function saveRules() {
       <template v-if="isDraft">
         <section v-if="group.is_admin && group.invite_code" class="mt-6 rounded-[20px] border border-base-300 bg-base-100 p-5" aria-labelledby="invite">
           <h2 id="invite" class="text-xl font-bold">Invita a los participantes</h2>
-          <p class="mt-1 text-base-content/70">Pasa este código a quien quieras que participe. Se unen desde «Unirse».</p>
-          <div class="mt-3"><CopyCodeButton :code="group.invite_code" /></div>
+          <p class="mt-1 text-base-content/70">Manda el enlace por el chat: quien lo abra entra directo a unirse al grupo, sin tener que buscar dónde poner el código.</p>
+          <div class="mt-3"><CopyCodeButton :code="group.invite_code" :group-name="group.name" /></div>
           <button type="button" class="btn btn-ghost mt-3 min-h-11" :disabled="busy" @click="confirmKind = 'code'"><Icon name="key" /> Generar un código nuevo</button>
         </section>
 
@@ -361,9 +408,30 @@ async function saveRules() {
             :admin-id="group.admin.id"
             :my-membership-id="group.my_membership_id"
             :reorderable="group.is_admin && draftOrder.length > 1"
+            :removable="group.is_admin"
             :busy="busy"
             @move="move"
+            @remove="askRemove"
           />
+          <form v-if="group.is_admin" class="mt-4 flex flex-wrap items-end gap-3 border-t border-base-300 pt-4" novalidate @submit.prevent="saveSeats">
+            <div>
+              <label for="seats" class="mb-1 block font-medium">Cantidad de personas del grupo</label>
+              <input
+                id="seats"
+                v-model.number="seats"
+                type="number"
+                inputmode="numeric"
+                min="2"
+                max="50"
+                class="input input-bordered min-h-12 w-32"
+                :aria-invalid="!!seatsError"
+                :aria-describedby="seatsError ? 'seats-error' : 'seats-hint'"
+              />
+            </div>
+            <button type="submit" class="btn btn-outline min-h-12" :disabled="busy || !seatsDirty">Guardar cantidad</button>
+            <p id="seats-hint" class="w-full text-sm text-base-content/70">Ahora hay {{ group.members_count }} de {{ group.max_participants }}. Puedes cambiarlo hasta que inicies el pasanaku.</p>
+            <p v-if="seatsError" id="seats-error" class="w-full text-sm font-medium text-error" role="alert">{{ seatsError }}</p>
+          </form>
           <button v-if="group.is_admin && draftOrder.length > 1" type="button" class="btn btn-outline mt-3 min-h-11" :disabled="busy || !orderDirty" @click="confirmKind = 'order'">
             Guardar el orden
           </button>

@@ -112,6 +112,30 @@ def leave_group(group: Group, user) -> None:
 
 
 @transaction.atomic
+def remove_member(group: Group, user, membership_id: int) -> Group:
+    """The admin takes a participant out of a group that has not started yet."""
+    group = lock_group(group.pk)
+    require_admin(group, user)
+    require_status(group, Group.Status.DRAFT, message="No se puede quitar a nadie después de iniciar el pasanaku.")
+    membership = Membership.objects.select_related("user").filter(pk=membership_id, group=group, is_active=True).first()
+    if membership is None:
+        raise BusinessRuleError("Ese participante no está en el grupo.", status_code=404, code="not_member")
+    if membership.user_id == group.admin_id:
+        raise BusinessRuleError("El administrador no puede quitarse a sí mismo; puede cancelar el grupo.", code="cannot_remove_admin")
+    membership.is_active = False
+    membership.order = None
+    membership.save(update_fields=["is_active", "order"])
+    # The saved turn order had a gap now: close it so the remaining people keep the order the admin chose
+    remaining = sorted(active_members(group), key=lambda m: (m.order is None, m.order))
+    if remaining and all(m.order is not None for m in remaining):
+        for position, member in enumerate(remaining, start=1):
+            if member.order != position:
+                Membership.objects.filter(pk=member.pk).update(order=position)
+    log(group, user, "member_removed", membership.user.get_username())
+    return group
+
+
+@transaction.atomic
 def cancel_group(group: Group, user) -> Group:
     group = lock_group(group.pk)
     require_admin(group, user)

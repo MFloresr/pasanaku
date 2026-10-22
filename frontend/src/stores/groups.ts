@@ -62,6 +62,12 @@ export const useGroupsStore = defineStore('groups', () => {
     await loadExtras(id)
   }
 
+  async function removeMember(id: number, membership: number) {
+    current.value = await groupsApi.removeMember(id, membership)
+    listLoaded.value = false
+    await loadExtras(id)
+  }
+
   async function start(id: number, mode: OrderMode) {
     current.value = await groupsApi.start(id, mode)
     await loadExtras(id)
@@ -96,6 +102,6 @@ export const useGroupsStore = defineStore('groups', () => {
 
   return {
     list, listLoaded, current, history, activity,
-    loadList, load, loadExtras, reload, create, join, update, newInviteCode, setOrder, start, cancel, leave, closeRound, setContribution, setFee,
+    loadList, load, loadExtras, reload, create, join, update, newInviteCode, setOrder, removeMember, start, cancel, leave, closeRound, setContribution, setFee,
   }
 })

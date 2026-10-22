@@ -49,6 +49,7 @@ export const groupsApi = {
   join: async (code: string) => (await http.post<Group>('/groups/join/', { code })).data,
   start: async (id: number, orderMode: OrderMode) => (await http.post<Group>(`/groups/${id}/start/`, { order_mode: orderMode })).data,
   setOrder: async (id: number, memberships: number[]) => (await http.post<Group>(`/groups/${id}/order/`, { memberships })).data,
+  removeMember: async (id: number, membership: number) => (await http.post<Group>(`/groups/${id}/remove-member/`, { membership })).data,
   cancel: async (id: number) => (await http.post<Group>(`/groups/${id}/cancel/`)).data,
   leave: async (id: number) => {
     await http.post(`/groups/${id}/leave/`)

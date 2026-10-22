@@ -18,6 +18,7 @@ from .serializers import (
     GroupWriteSerializer,
     JoinSerializer,
     OrderSerializer,
+    RemoveMemberSerializer,
     RoundSerializer,
     StartSerializer,
 )
@@ -97,6 +98,13 @@ class GroupViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.Retrie
         serializer = OrderSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         group = services.set_order(self.get_object(), request.user, serializer.validated_data["memberships"])
+        return self.respond(group)
+
+    @action(detail=True, methods=["post"], url_path="remove-member")
+    def remove_member(self, request, pk=None):
+        serializer = RemoveMemberSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        group = services.remove_member(self.get_object(), request.user, serializer.validated_data["membership"])
         return self.respond(group)
 
     @action(detail=True, methods=["post"])

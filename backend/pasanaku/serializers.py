@@ -260,5 +260,9 @@ class StartSerializer(serializers.Serializer):
     order_mode = serializers.ChoiceField(choices=[("random", "random"), ("manual", "manual")], default="random")
 
 
+class RemoveMemberSerializer(serializers.Serializer):
+    membership = serializers.IntegerField(min_value=1)
+
+
 class OrderSerializer(serializers.Serializer):
     memberships = serializers.ListField(child=serializers.IntegerField(), allow_empty=False, max_length=MAX_PARTICIPANTS)

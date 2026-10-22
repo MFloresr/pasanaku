@@ -100,6 +100,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   group_cancelled: 'canceló el grupo',
   member_joined: 'se unió al grupo',
   member_left: 'salió del grupo',
+  member_removed: 'quitó a un participante del grupo',
   invite_code_generated: 'generó un código de invitación nuevo',
   order_changed: 'cambió el orden de cobro',
   contribution_updated: 'actualizó un aporte',

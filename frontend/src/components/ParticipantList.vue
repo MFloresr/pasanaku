@@ -12,11 +12,13 @@ withDefaults(
     /** Memberships that already collected */
     collectedIds?: number[]
     reorderable?: boolean
+    /** The admin can take people out (never the admin) */
+    removable?: boolean
     busy?: boolean
   }>(),
-  { currentBeneficiaryId: null, collectedIds: () => [], reorderable: false, busy: false },
+  { currentBeneficiaryId: null, collectedIds: () => [], reorderable: false, removable: false, busy: false },
 )
-const emit = defineEmits<{ move: [index: number, delta: -1 | 1] }>()
+const emit = defineEmits<{ move: [index: number, delta: -1 | 1]; remove: [member: Membership] }>()
 </script>
 
 <template>
@@ -49,6 +51,16 @@ const emit = defineEmits<{ move: [index: number, delta: -1 | 1] }>()
           <Icon name="down" />
         </button>
       </div>
+      <button
+        v-if="removable && member.user.id !== adminId"
+        type="button"
+        class="btn btn-ghost btn-error min-h-11"
+        :disabled="busy"
+        :aria-label="`Quitar a ${member.user.display_name} del grupo`"
+        @click="emit('remove', member)"
+      >
+        <Icon name="x" /> Quitar
+      </button>
     </li>
   </ol>
 </template>

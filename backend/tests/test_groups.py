@@ -140,3 +140,61 @@ def test_start_date_in_the_past_is_not_accepted_but_today_is(admin_client, group
     assert admin_client.post("/api/v1/groups/", today, format="json").status_code == 201
     yesterday = {**group_data, "start_date": str(timezone.localdate() - timedelta(days=1))}
     assert admin_client.post("/api/v1/groups/", yesterday, format="json").status_code == 400
+
+
+# --- Edit the number of people and remove players before the start ----------------------------
+
+
+def test_admin_changes_max_participants_only_before_start(full_draft, admin_client):
+    url = f"/api/v1/groups/{full_draft['id']}/"
+    assert admin_client.patch(url, {"max_participants": 8}, format="json").json()["max_participants"] == 8
+    too_few = admin_client.patch(url, {"max_participants": 3}, format="json")  # 4 people are already in
+    assert too_few.status_code == 400
+    admin_client.post(f"{url}start/", {"order_mode": "random"}, format="json")
+    assert admin_client.patch(url, {"max_participants": 9}, format="json").status_code == 400
+
+
+def test_freed_seat_lets_someone_join(full_draft, admin_client):
+    url = f"/api/v1/groups/{full_draft['id']}/"
+    admin_client.patch(url, {"max_participants": 4}, format="json")
+    late = client_for(make_user("tarde"))
+    assert late.post("/api/v1/groups/join/", {"code": Group.objects.get(pk=full_draft["id"]).invite_code}, format="json").status_code == 400
+    admin_client.patch(url, {"max_participants": 5}, format="json")
+    assert late.post("/api/v1/groups/join/", {"code": Group.objects.get(pk=full_draft["id"]).invite_code}, format="json").status_code == 200
+
+
+def test_admin_removes_a_player_before_start(full_draft, admin_client, users):
+    url = f"/api/v1/groups/{full_draft['id']}/"
+    victim = next(m for m in admin_client.get(url).json()["members"] if m["user"]["id"] == users[0].id)
+    response = admin_client.post(f"{url}remove-member/", {"membership": victim["id"]}, format="json")
+    assert response.status_code == 200
+    assert response.json()["members_count"] == 3
+    assert client_for(users[0]).get(url).status_code == 404  # no longer sees the group
+    assert ActivityLog.objects.filter(group_id=full_draft["id"], action="member_removed").exists()
+
+
+def test_only_the_admin_can_remove_and_never_the_admin(full_draft, admin_client, users, admin_user):
+    url = f"/api/v1/groups/{full_draft['id']}/remove-member/"
+    members = admin_client.get(f"/api/v1/groups/{full_draft['id']}/").json()["members"]
+    other = next(m for m in members if m["user"]["id"] == users[1].id)
+    assert client_for(users[0]).post(url, {"membership": other["id"]}, format="json").status_code == 403
+    mine = next(m for m in members if m["user"]["id"] == admin_user.id)
+    assert admin_client.post(url, {"membership": mine["id"]}, format="json").status_code == 400
+    assert admin_client.post(url, {"membership": 999999}, format="json").status_code == 404
+
+
+def test_cannot_remove_after_start(active_group, admin_client, users):
+    members = admin_client.get(f"/api/v1/groups/{active_group['id']}/").json()["members"]
+    other = next(m for m in members if m["user"]["id"] == users[0].id)
+    assert admin_client.post(f"/api/v1/groups/{active_group['id']}/remove-member/", {"membership": other["id"]}, format="json").status_code == 409
+
+
+def test_removing_a_player_keeps_the_saved_order_without_gaps(full_draft, admin_client, users):
+    url = f"/api/v1/groups/{full_draft['id']}/"
+    members = admin_client.get(url).json()["members"]
+    ids = [m["id"] for m in members]
+    admin_client.post(f"{url}order/", {"memberships": ids}, format="json")
+    victim = next(m for m in members if m["user"]["id"] == users[0].id)
+    admin_client.post(f"{url}remove-member/", {"membership": victim["id"]}, format="json")
+    orders = sorted(m["order"] for m in admin_client.get(url).json()["members"])
+    assert orders == [1, 2, 3]
