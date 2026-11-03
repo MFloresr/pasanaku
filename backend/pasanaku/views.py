@@ -254,7 +254,7 @@ class DashboardView(APIView):
                 and {
                     "group": group_ref(next_collection.group),
                     "round_number": next_collection.number,
-                    "amount": money(next_collection.group.amount * next_collection.group.memberships.filter(is_active=True).count()),
+                    "amount": money(next_collection.contributions.aggregate(total=Sum("amount"))["total"] or Decimal("0")),  # real pot: a member can pay double
                     "date": next_collection.scheduled_date,
                 },
                 "fees_pending": [{**e, "total": money(e["total"])} for e in fees.values()],

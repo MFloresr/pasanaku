@@ -70,6 +70,7 @@ export const useGroupsStore = defineStore('groups', () => {
 
   async function start(id: number, mode: OrderMode) {
     current.value = await groupsApi.start(id, mode)
+    listLoaded.value = false
     await loadExtras(id)
   }
 
@@ -87,16 +88,19 @@ export const useGroupsStore = defineStore('groups', () => {
 
   async function closeRound(groupId: number, roundId: number) {
     await roundsApi.close(roundId)
+    listLoaded.value = false  // "Mis pasanakus" shows the current round of each group
     await reload(groupId)
   }
 
   async function setContribution(groupId: number, contributionId: number, status: ContributionStatus) {
     await contributionsApi.setStatus(contributionId, status)
+    listLoaded.value = false
     await reload(groupId)
   }
 
   async function setFee(groupId: number, contributionId: number, status: Exclude<FeeStatus, 'sin_multa'>) {
     await contributionsApi.setFee(contributionId, status)
+    listLoaded.value = false
     await reload(groupId)
   }
 
