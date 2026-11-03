@@ -102,8 +102,19 @@ def test_only_admin_starts_orders_and_closes(full_draft, users, admin_client):
     admin_client.post(f"/api/v1/groups/{full_draft['id']}/start/", {}, format="json")
     round_ = Round.objects.get(group_id=full_draft["id"], number=1)
     pay_all(admin_client, round_.id)
-    assert luis.post(f"/api/v1/rounds/{round_.id}/close/").status_code == 403
+    stranger = next(u for u in users if u != round_.beneficiary.user)
+    assert client_for(stranger).post(f"/api/v1/rounds/{round_.id}/close/").status_code == 403
     assert admin_client.post(f"/api/v1/rounds/{round_.id}/close/").status_code == 200
+
+
+def test_beneficiary_closes_own_round(full_draft, users, admin_client):
+    admin_client.post(f"/api/v1/groups/{full_draft['id']}/start/", {}, format="json")
+    round_ = Round.objects.get(group_id=full_draft["id"], number=1)
+    pay_all(admin_client, round_.id)
+    beneficiary = round_.beneficiary.user
+    if beneficiary == round_.group.admin:
+        pytest.skip("la persona que cobra es el administrador")
+    assert client_for(beneficiary).post(f"/api/v1/rounds/{round_.id}/close/").status_code == 200
 
 
 def test_outsider_cannot_reach_rounds_or_contributions(active_group, admin_client):

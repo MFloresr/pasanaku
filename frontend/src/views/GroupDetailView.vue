@@ -67,6 +67,7 @@ const sortedMembers = computed(() => [...(group.value?.members ?? [])].sort((a, 
 const isDraft = computed(() => group.value?.status === 'borrador')
 const isRunning = computed(() => group.value?.status === 'activo' || group.value?.status === 'finalizado')
 const pendingCount = computed(() => (round.value ? round.value.total_count - round.value.paid_count : 0))
+const isBeneficiary = computed(() => !!round.value && round.value.beneficiary.id === group.value?.my_membership_id)
 const canClose = computed(() => group.value?.status === 'activo' && !!round.value && pendingCount.value === 0)
 const collectedIds = computed(() => rounds.value.filter((r) => r.status === 'cerrada').map((r) => r.beneficiary.id))
 
@@ -178,8 +179,10 @@ const CONFIRM = computed(() => {
     order: { title: 'Guardar el orden de cobro', text: 'Los participantes verán este orden. Podrás cambiarlo hasta que inicies el pasanaku.', label: 'Guardar orden', danger: false },
     close: {
       title: `Cerrar la ronda ${round.value?.number ?? ''}`,
-      text: `Confirmas que ${round.value?.beneficiary.user.display_name ?? 'quien cobra'} ya recibió el dinero fuera de la app. La ronda quedará cerrada y empezará la siguiente.`,
-      label: 'Cerrar ronda',
+      text: isBeneficiary.value
+        ? 'Confirmas que ya recibiste el dinero fuera de la app. La ronda quedará cerrada y empezará la siguiente.'
+        : `Confirmas que ${round.value?.beneficiary.user.display_name ?? 'quien cobra'} ya recibió el dinero fuera de la app. La ronda quedará cerrada y empezará la siguiente.`,
+      label: isBeneficiary.value ? 'Cobrado' : 'Cerrar ronda',
       danger: false,
     },
     cancel: { title: 'Cancelar el grupo', text: 'El grupo se cancelará y nadie podrá unirse. No se puede deshacer.', label: 'Cancelar grupo', danger: true },
@@ -493,9 +496,9 @@ async function saveRules() {
               />
             </ul>
             <p v-if="group.is_admin" class="mt-3 text-sm text-base-content/70">Marca un aporte como pagado cuando el dinero ya se haya entregado fuera de la app.</p>
-            <div v-if="group.is_admin" class="mt-4 border-t border-base-300 pt-4">
+            <div v-if="group.is_admin || isBeneficiary" class="mt-4 border-t border-base-300 pt-4">
               <button type="button" class="btn btn-primary min-h-12" :disabled="busy || !canClose" @click="confirmKind = 'close'">
-                <Icon name="check" /> Cerrar la ronda {{ round.number }}
+                <Icon name="check" /> {{ isBeneficiary ? `Cobrado · cerrar la ronda ${round.number}` : `Cerrar la ronda ${round.number}` }}
               </button>
               <p v-if="!canClose" class="mt-2 text-sm font-medium text-error" role="status">
                 Faltan {{ pendingCount }} {{ pendingCount === 1 ? 'aporte' : 'aportes' }} por marcar como pagados.

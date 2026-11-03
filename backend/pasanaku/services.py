@@ -212,8 +212,10 @@ def start_group(group: Group, user, order_mode: str = "random") -> Group:
 @transaction.atomic
 def close_round(round_: Round, user) -> Round:
     group = lock_group(round_.group_id)
-    require_admin(group, user)
-    round_ = Round.objects.select_for_update().get(pk=round_.pk)
+    round_ = Round.objects.select_for_update().select_related("beneficiary").get(pk=round_.pk)
+    # The admin closes any round; whoever collects it can close their own with "Cobrado"
+    if group.admin_id != user.id and round_.beneficiary.user_id != user.id:
+        raise forbidden("Solo el administrador o quien cobra la ronda puede cerrarla.")
     if group.status != Group.Status.ACTIVE:
         raise BusinessRuleError("El pasanaku no está activo.", status_code=409, code="invalid_state")
     if round_.status != Round.Status.IN_PROGRESS:
