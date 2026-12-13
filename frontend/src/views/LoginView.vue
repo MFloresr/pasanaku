@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { fieldErrors, loginSchema } from '@/api/schemas'
 import AuthLayout from '@/components/AuthLayout.vue'
 import FormField from '@/components/FormField.vue'
+import { DEMO_URL } from '@/demo/session'
 import { useAuthStore } from '@/stores/auth'
 import { errorMessage } from '@/utils/errors'
 import { focusFirstError } from '@/utils/focus'
@@ -51,6 +52,10 @@ async function submit() {
         {{ busy ? 'Entrando…' : 'Entrar' }}
       </button>
     </form>
+    <div class="divider my-4 text-sm text-base-content/70">o</div>
+    <!-- A full page load on purpose: the demo starts with clean stores -->
+    <a :href="DEMO_URL" class="btn btn-outline btn-accent w-full min-h-12">Probar Demo (15 min)</a>
+    <p class="mt-2 text-center text-sm text-base-content/70">Sin registro y con datos ficticios.</p>
     <template #footer>
       ¿Todavía no tienes cuenta?
       <RouterLink to="/register" class="link link-primary font-semibold">Crear cuenta</RouterLink>

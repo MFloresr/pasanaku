@@ -6,7 +6,7 @@ const ui = useUiStore()
 </script>
 
 <template>
-  <div class="toast toast-top toast-center z-[60] w-full max-w-md px-4 sm:toast-end sm:w-auto" role="region" aria-label="Avisos" aria-live="polite">
+  <div style="margin-top: var(--demo-bar, 0px)" class="toast toast-top toast-center z-[60] w-full max-w-md px-4 sm:toast-end sm:w-auto" role="region" aria-label="Avisos" aria-live="polite">
     <div
       v-for="t in ui.toasts"
       :key="t.id"

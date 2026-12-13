@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { pushApi } from '@/api/endpoints'
+import { isDemoMode } from '@/demo/session'
 import { ensureRegistered } from '@/pwa/register'
 import { errorMessage } from '@/utils/errors'
 
@@ -33,6 +34,7 @@ export function usePush() {
   /** Looks at this device: does it support push, is the server ready, and is it already turned on here? */
   async function refresh() {
     error.value = ''
+    if (isDemoMode()) return void (state.value = 'unavailable')
     if (!supported()) return void (state.value = 'unsupported')
     try {
       const server = await pushApi.key()
@@ -50,6 +52,7 @@ export function usePush() {
   }
 
   async function enable(): Promise<boolean> {
+    if (isDemoMode()) return false
     busy.value = true
     error.value = ''
     try {
@@ -78,6 +81,7 @@ export function usePush() {
   }
 
   async function disable(): Promise<boolean> {
+    if (isDemoMode()) return false
     busy.value = true
     error.value = ''
     try {
@@ -98,7 +102,7 @@ export function usePush() {
 
   /** On logout: this phone must stop receiving the reminders of whoever just left. Never blocks the logout. */
   async function disableQuietly() {
-    if (!supported() || state.value === 'unsupported') return
+    if (isDemoMode() || !supported() || state.value === 'unsupported') return
     try {
       const reg = await navigator.serviceWorker.getRegistration()
       const sub = await reg?.pushManager.getSubscription()

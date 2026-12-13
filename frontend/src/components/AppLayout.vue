@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useNotificationPolling } from '@/composables/useNotificationPolling'
 import { usePush } from '@/composables/usePush'
+import { exitDemo, isDemoMode } from '@/demo/session'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
 import Icon from './Icon.vue'
@@ -49,6 +50,7 @@ function toggleTheme() {
 }
 
 async function logout() {
+  if (isDemoMode()) return exitDemo()
   await push.disableQuietly() // a shared phone must not keep showing the reminders of whoever just left
   auth.logout()
   notifications.reset()
@@ -62,8 +64,8 @@ async function logout() {
 
     <OfflineBanner />
 
-    <header class="sticky top-0 z-40 border-b border-base-300 bg-base-100/95 backdrop-blur">
-      <div class="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4">
+    <header class="sticky top-[var(--demo-bar,0px)] z-40 border-b border-base-300 bg-base-100/95 backdrop-blur">
+      <div class="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4 sm:gap-4">
         <RouterLink to="/dashboard" translate="no" class="flex items-center gap-2 font-display text-xl font-extrabold text-primary" aria-label="Pasanaku, ir al inicio">
           <img src="/favicon.svg" alt="" width="32" height="32" class="rounded-lg" />
           Pasanaku

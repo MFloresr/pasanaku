@@ -7,6 +7,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import FormField from '@/components/FormField.vue'
 import Icon from '@/components/Icon.vue'
 import { isInstalled, isIos, usePush } from '@/composables/usePush'
+import { isDemo } from '@/demo/session'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { errorMessage } from '@/utils/errors'
@@ -136,7 +137,9 @@ async function deleteAccount() {
       <h2 id="a-avisos" class="text-xl font-bold">Recordatorios en este móvil</h2>
       <p class="mt-1 text-base-content/70">Te avisamos con una notificación antes de que venza tu aporte y si te retrasas. Funciona solo en este dispositivo y puedes desactivarlo cuando quieras.</p>
 
-      <p v-if="push.state.value === 'checking'" class="mt-4 text-base-content/70" role="status">Comprobando este dispositivo…</p>
+      <p v-if="isDemo" class="mt-4 rounded-[10px] bg-base-200 p-3 text-sm" role="note">En la demo no se activan notificaciones en tu móvil. Con una cuenta real te avisamos antes de que venza tu aporte.</p>
+
+      <p v-else-if="push.state.value === 'checking'" class="mt-4 text-base-content/70" role="status">Comprobando este dispositivo…</p>
 
       <div v-else-if="push.state.value === 'unsupported'" class="mt-4 rounded-[10px] bg-base-200 p-3 text-sm" role="note">
         <template v-if="iosSinInstalar"><strong>En iPhone y iPad</strong> hay que instalar la app primero: pulsa el botón de compartir de Safari, elige «Añadir a pantalla de inicio», abre Pasanaku desde el icono y vuelve aquí.</template>
@@ -182,7 +185,8 @@ async function deleteAccount() {
       <FormField id="delete-password" label="Tu contraseña" class="mt-4" v-slot="{ describedBy }">
         <input id="delete-password" v-model="password" name="password" type="password" class="input input-bordered w-full min-h-11 sm:w-72" autocomplete="current-password" :aria-describedby="describedBy" />
       </FormField>
-      <button type="button" class="btn btn-error min-h-11" :disabled="deleting" @click="askToDelete">Borrar mi cuenta</button>
+      <button type="button" class="btn btn-error min-h-11" :disabled="deleting || isDemo" @click="askToDelete">Borrar mi cuenta</button>
+      <p v-if="isDemo" class="mt-2 text-sm text-base-content/70">En la demo no hay ninguna cuenta que borrar.</p>
     </section>
 
     <ConfirmDialog

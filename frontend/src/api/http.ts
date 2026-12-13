@@ -1,4 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { isDemoMode } from '@/demo/session'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'
 const KEY = 'pasanaku-tokens'
@@ -47,6 +48,11 @@ const bare = axios.create({ baseURL: API_URL, timeout: 15000 }) // no intercepto
 export const sessionHooks: { onExpired: () => void } = { onExpired: () => {} }
 
 http.interceptors.request.use((config) => {
+  if (isDemoMode()) {
+    // Answered inside the browser: nothing is sent, and the real token is never attached
+    config.adapter = async (demoConfig) => (await import('@/mocks/demoServer')).demoAdapter(demoConfig as InternalAxiosRequestConfig)
+    return config
+  }
   const tokens = readTokens()
   if (tokens) config.headers.Authorization = `Bearer ${tokens.access}`
   return config
@@ -74,7 +80,7 @@ http.interceptors.response.use(
   async (error: AxiosError) => {
     const original = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined
     const isAuthCall = original?.url?.includes('/auth/login/') || original?.url?.includes('/auth/register/')
-    if (error.response?.status === 401 && original && !original._retried && !isAuthCall && readTokens()) {
+    if (error.response?.status === 401 && original && !original._retried && !isAuthCall && !isDemoMode() && readTokens()) {
       original._retried = true
       try {
         refreshing ??= refreshAccessToken().finally(() => (refreshing = null))

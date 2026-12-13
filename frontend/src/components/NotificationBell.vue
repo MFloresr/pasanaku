@@ -61,7 +61,7 @@ watch(() => route.fullPath, () => close())
       <span v-if="store.unread" class="absolute right-0.5 top-0.5 grid min-w-5 place-items-center rounded-full bg-secondary px-1 text-xs font-bold leading-5 text-secondary-content" aria-hidden="true">{{ badge }}</span>
     </button>
 
-    <div v-if="open" id="bell-panel" class="fixed inset-x-3 top-[4.25rem] z-50 rounded-[16px] border border-base-300 bg-base-100 p-2 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96" role="region" aria-label="Últimas notificaciones">
+    <div v-if="open" id="bell-panel" class="fixed inset-x-3 top-[calc(4.25rem+var(--demo-bar,0px))] z-50 rounded-[16px] border border-base-300 bg-base-100 p-2 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96" role="region" aria-label="Últimas notificaciones">
       <div class="flex items-center justify-between gap-2 px-3 py-2">
         <h2 class="font-display text-lg font-bold">Notificaciones</h2>
         <button type="button" class="btn btn-ghost btn-sm min-h-11" :disabled="!store.unread" @click="markAll">Marcar todas como leídas</button>

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { authApi } from '@/api/endpoints'
 import { clearTokens, readTokens, saveTokens, sessionHooks } from '@/api/http'
 import type { User } from '@/api/types'
+import { exitDemo, isDemoMode } from '@/demo/session'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
@@ -12,9 +13,9 @@ export const useAuthStore = defineStore('auth', () => {
   async function restore() {
     if (loaded.value) return
     try {
-      if (readTokens()) user.value = await authApi.me()
+      if (isDemoMode() || readTokens()) user.value = await authApi.me() // the demo needs no tokens
     } catch {
-      clearTokens()
+      if (!isDemoMode()) clearTokens() // a finished demo must not close the real session
       user.value = null
     } finally {
       loaded.value = true
@@ -36,6 +37,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function logout() {
+    if (isDemoMode()) return exitDemo() // the real tokens stay as they were
     clearTokens()
     user.value = null
   }

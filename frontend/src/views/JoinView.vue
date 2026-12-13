@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { fieldErrors, joinSchema } from '@/api/schemas'
 import FormField from '@/components/FormField.vue'
+import { isDemo } from '@/demo/session'
 import { useGroupsStore } from '@/stores/groups'
 import { useUiStore } from '@/stores/ui'
 import { errorMessage } from '@/utils/errors'
@@ -40,6 +41,8 @@ async function submit() {
   <div class="mx-auto max-w-md">
     <h1 class="text-3xl font-bold">Unirme a un pasanaku</h1>
     <p class="mt-1 text-base-content/70">Escribe el código que te ha pasado el administrador del grupo.</p>
+
+    <p v-if="isDemo" class="mt-3 rounded-[10px] border border-base-300 bg-base-100 p-3 text-sm">En la demo, prueba con el código <code translate="no" class="select-all font-bold tracking-widest">DEMO2026</code>.</p>
 
     <form class="mt-6 rounded-[20px] border border-base-300 bg-base-100 p-6" novalidate @submit.prevent="submit">
       <div v-if="formError" class="alert alert-error mb-4" role="alert">{{ formError }}</div>

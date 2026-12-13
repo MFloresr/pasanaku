@@ -31,6 +31,11 @@ export const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  if ('demo' in to.query) {
+    // `?demo=1` has already done its job: without it, a reload or a shared link does not start anything
+    const { demo: _demo, ...query } = to.query
+    return { path: to.path, query, hash: to.hash, replace: true }
+  }
   const auth = useAuthStore()
   await auth.restore()
   if (to.meta.open) return
