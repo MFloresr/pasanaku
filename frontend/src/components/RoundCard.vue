@@ -38,7 +38,10 @@ const progress = computed(() => (props.round.total_count ? Math.round((props.rou
         <span>{{ round.paid_count }}/{{ round.total_count }} aportes pagados</span>
         <span class="text-base-content/70">{{ progress }}%</span>
       </div>
-      <progress class="progress progress-success w-full" :value="round.paid_count" :max="round.total_count || 1" :aria-label="`${round.paid_count} de ${round.total_count} aportes pagados`"></progress>
+      <!-- Not <progress>: browsers do not animate its value -->
+      <div class="h-2 w-full overflow-hidden rounded-full bg-base-300" role="progressbar" aria-valuemin="0" :aria-valuemax="round.total_count" :aria-valuenow="round.paid_count" :aria-label="`${round.paid_count} de ${round.total_count} aportes pagados`">
+        <div class="h-full rounded-full bg-success transition-all duration-500 ease-out" :style="{ width: `${progress}%` }"></div>
+      </div>
     </div>
 
     <slot />

@@ -3,6 +3,7 @@ import type { Contribution, ContributionStatus } from '@/api/types'
 import { FEE_STATUS_LABEL, formatAmount, formatDateTime } from '@/utils/format'
 import Icon from './Icon.vue'
 import StatusBadge from './StatusBadge.vue'
+import StatusPicker from './StatusPicker.vue'
 
 withDefaults(
   defineProps<{
@@ -19,46 +20,27 @@ withDefaults(
 )
 const emit = defineEmits<{ set: [status: ContributionStatus]; fee: [status: 'pendiente' | 'cobrada' | 'perdonada'] }>()
 
-const OPTIONS: { value: ContributionStatus; label: string }[] = [
-  { value: 'pendiente', label: 'Pendiente' },
-  { value: 'pagado', label: 'Pagado' },
-  { value: 'retrasado', label: 'Retrasado' },
-]
 </script>
 
 <template>
-  <li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-    <div class="flex min-w-0 basis-full items-center gap-3 sm:basis-0 sm:flex-1">
-      <span class="grid size-10 shrink-0 place-items-center rounded-full bg-base-200 font-display text-lg font-bold" aria-hidden="true">
+  <li class="flex flex-wrap items-center gap-x-2 gap-y-2 py-3 sm:gap-x-4">
+    <div class="flex min-w-0 items-center gap-3" :class="mode === 'self' ? 'basis-full sm:basis-0 sm:flex-1' : 'flex-1'">
+      <span class="hidden size-10 shrink-0 place-items-center min-[420px]:grid rounded-full bg-base-200 font-display text-lg font-bold" aria-hidden="true">
         {{ contribution.membership.user.display_name.charAt(0).toUpperCase() }}
       </span>
       <div class="min-w-0">
-        <p class="truncate font-semibold">
-          {{ contribution.membership.user.display_name }}
-          <span v-if="isMine" class="badge badge-sm badge-outline ml-1 align-middle">Tú</span>
+        <p class="flex items-center gap-2 font-semibold">
+          <span class="truncate">{{ contribution.membership.user.display_name }}</span>
+          <span v-if="isMine" class="badge badge-sm badge-outline shrink-0">Tú</span>
         </p>
-        <p class="text-sm text-base-content/70">
+        <p class="text-sm tabular-nums text-base-content/70">
           {{ formatAmount(contribution.amount, currency) }}
           <template v-if="contribution.paid_at"> · pagado el {{ formatDateTime(contribution.paid_at) }}</template>
         </p>
       </div>
     </div>
 
-    <div v-if="mode === 'admin'" class="join w-full sm:w-auto" role="group" :aria-label="`Estado del aporte de ${contribution.membership.user.display_name}`">
-      <button
-        v-for="option in OPTIONS"
-        :key="option.value"
-        type="button"
-        class="btn join-item min-h-11 flex-1 px-3 text-sm sm:flex-none"
-        :class="contribution.status === option.value ? { 'btn-warning': option.value === 'pendiente', 'btn-success': option.value === 'pagado', 'btn-error': option.value === 'retrasado' } : 'btn-ghost border-base-300'"
-        :aria-pressed="contribution.status === option.value"
-        :disabled="busy"
-        @click="contribution.status !== option.value && emit('set', option.value)"
-      >
-        <Icon v-if="contribution.status === option.value" :name="option.value === 'pagado' ? 'check' : option.value === 'retrasado' ? 'alert' : 'clock'" :size="14" />
-        {{ option.label }}
-      </button>
-    </div>
+    <StatusPicker v-if="mode === 'admin'" :status="contribution.status" :name="contribution.membership.user.display_name" :busy="busy" @set="(status) => emit('set', status)" />
 
     <template v-else-if="mode === 'self'">
       <StatusBadge kind="contribution" :status="contribution.status" />

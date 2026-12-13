@@ -495,7 +495,7 @@ async function saveRules() {
                 @fee="(status) => setFee(c, status)"
               />
             </ul>
-            <p v-if="group.is_admin" class="mt-3 text-sm text-base-content/70">Marca un aporte como pagado cuando el dinero ya se haya entregado fuera de la app.</p>
+            <p v-if="group.is_admin" class="mt-3 text-sm text-base-content/70">Toca el estado de una persona para cambiarlo. Márcalo como pagado cuando el dinero ya se haya entregado fuera de la app.</p>
             <div v-if="group.is_admin || isBeneficiary" class="mt-4 border-t border-base-300 pt-4">
               <button type="button" class="btn btn-primary min-h-12" :disabled="busy || !canClose" @click="confirmKind = 'close'">
                 <Icon name="check" /> {{ isBeneficiary ? `Cobrado · cerrar la ronda ${round.number}` : `Cerrar la ronda ${round.number}` }}

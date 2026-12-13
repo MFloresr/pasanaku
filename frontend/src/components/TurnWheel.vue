@@ -42,7 +42,7 @@ const STATUS_TEXT = { closed: 'ya cobró', current: 'cobra ahora', pending: 'pen
       <circle cx="100" cy="100" :r="R" fill="none" stroke="var(--color-base-200)" stroke-width="20" />
       <template v-for="(arc, i) in arcs" :key="arc.id">
         <circle
-          class="wheel-segment"
+          class="wheel-segment transition-all duration-500 ease-out"
           cx="100"
           cy="100"
           :r="R"
@@ -56,6 +56,7 @@ const STATUS_TEXT = { closed: 'ya cobró', current: 'cobra ahora', pending: 'pen
           v-if="arcs.length <= SHOW_NUMBERS_UP_TO"
           :x="arc.tx"
           :y="arc.ty"
+          class="transition-all duration-500 ease-out"
           text-anchor="middle"
           dominant-baseline="central"
           font-size="9"

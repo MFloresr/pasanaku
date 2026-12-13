@@ -75,6 +75,18 @@
   --noise: 0;
 }
 
+/* `dark:` utilities follow the theme on <html>, and the system setting only while none has been chosen */
+@custom-variant dark {
+  &:where([data-theme='pasanaku-dark'], [data-theme='pasanaku-dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque Variable', 'Instrument Sans Variable', system-ui, sans-serif;

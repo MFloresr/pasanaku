@@ -101,7 +101,7 @@ onMounted(async () => {
           <ul class="mt-2 divide-y divide-base-300">
             <li v-for="f in data.fees_pending" :key="f.group.id" class="flex flex-wrap items-center justify-between gap-2 py-2">
               <RouterLink :to="{ name: 'group', params: { id: f.group.id } }" class="link font-medium">{{ f.group.name }}</RouterLink>
-              <span><span class="num font-bold">{{ formatAmount(f.total, f.group.currency) }}</span> <span class="text-sm text-base-content/70">({{ f.count }} {{ f.count === 1 ? 'aporte' : 'aportes' }} con retraso)</span></span>
+              <span class="flex flex-wrap items-center gap-2"><span class="rounded-full bg-rose-100 px-2.5 py-0.5 font-bold tabular-nums text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">{{ formatAmount(f.total, f.group.currency) }}</span> <span class="text-sm text-base-content/70">({{ f.count }} {{ f.count === 1 ? 'aporte' : 'aportes' }} con retraso)</span></span>
             </li>
           </ul>
           <p class="mt-2 text-sm text-base-content/70">Se pagan al administrador del grupo, fuera de la app, y él las marca como cobradas.</p>
