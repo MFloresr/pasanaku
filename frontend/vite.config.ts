@@ -30,6 +30,7 @@ const pwa = VitePWA({
   injectManifest: {
     // Static files only. index.html is not precached: the page always comes from the network (see sw.ts).
     globPatterns: ['assets/**/*.{js,css,woff2}', '*.{svg,png}', 'offline.html'],
+    globIgnores: ['og-image.png'], // only link previews use it: the installed app has no reason to download it
   },
   devOptions: { enabled: true, type: 'module' },
 })

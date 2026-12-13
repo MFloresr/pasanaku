@@ -42,6 +42,13 @@ describe('PWA build', () => {
     expect(existsSync(join(out, 'offline.html'))).toBe(true)
   })
 
+  it('ships the image for link previews without precaching it', () => {
+    const image = read('index.html').match(/property="og:image" content="https:\/\/[^/]+\/([^"]+)"/)?.[1]
+    expect(image).toBe('og-image.png')
+    expect(existsSync(join(out, image!))).toBe(true)
+    expect(read('sw.js')).not.toContain('og-image')
+  })
+
   it('never precaches the page itself or anything from the API', () => {
     const urls = [...read('sw.js').matchAll(/"?url"?\s*:\s*[`"']([^`"']+)[`"']/g)].map((m) => m[1])
     expect(urls.length).toBeGreaterThan(5)

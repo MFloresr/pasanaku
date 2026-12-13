@@ -1,0 +1,40 @@
+<!doctype html>
+<!--
+  Fuente de frontend/public/og-image.png (1200×630), la imagen de la vista previa al compartir la web.
+  Para regenerarla, abre este archivo en un navegador a 1200×630 y guarda la captura en esa ruta.
+  Usa las fuentes instaladas en frontend/node_modules (npm install).
+-->
+<html lang="es">
+<meta charset="UTF-8">
+<style>
+  @font-face { font-family: titulos; font-weight: 200 800; src: url(../../frontend/node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2) }
+  @font-face { font-family: texto; font-weight: 400 700; src: url(../../frontend/node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2) }
+  * { margin: 0; box-sizing: border-box }
+  body { width: 1200px; height: 630px; overflow: hidden; background: #12163c; color: #fff; font-family: texto, sans-serif; position: relative }
+  main { position: absolute; left: 80px; top: 72px; width: 700px; height: 486px; display: flex; flex-direction: column; justify-content: space-between }
+  .marca { display: flex; align-items: center; gap: 20px; font: 700 40px titulos, sans-serif }
+  h1 { font: 750 70px/1.08 titulos, sans-serif; letter-spacing: -.02em }
+  h1 em { font-style: normal; color: #ff6fa8; white-space: nowrap }
+  p { font-size: 29px; line-height: 1.45; color: #c9cdf0 }
+  .nota { display: inline-block; align-self: flex-start; border: 2px solid #4a55b0; border-radius: 99px; padding: 10px 24px; font-size: 23px; font-weight: 600 }
+  .rueda { position: absolute; right: 30px; top: 105px; width: 420px; height: 420px }
+</style>
+<body>
+  <main>
+    <div class="marca">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="16" fill="#232a6b"/><g stroke-width="7" stroke-linecap="round"><path d="M32 14a18 18 0 0 1 17.1 12.4" stroke="#fff"/><path d="M47.4 38.5A18 18 0 0 1 32 50" stroke="#fff" opacity=".55"/><path d="M23 47.1A18 18 0 0 1 14 32" stroke="#fff" opacity=".55"/><path d="M17.4 24.5A18 18 0 0 1 28 15" stroke="#d6246e"/></g></svg>
+      Pasanaku
+    </div>
+    <h1>Organiza tus grupos de ahorro <em>sin complicarte</em></h1>
+    <p>Turnos, aportes, multas y recordatorios<br>de tu pasanaku o tanda.</p>
+    <span class="nota">No maneja dinero · Se instala en el móvil</span>
+  </main>
+  <svg class="rueda" viewBox="0 0 64 64" fill="none" stroke-width="5" stroke-linecap="round">
+    <path d="M32 6a26 26 0 0 1 24.7 18" stroke="#d6246e"/>
+    <path d="M57.9 34.7A26 26 0 0 1 47.3 53" stroke="#fff" opacity=".85"/>
+    <path d="M38 57.3a26 26 0 0 1-21.3-4.3" stroke="#4a55b0"/>
+    <path d="M9.5 45a26 26 0 0 1-1-24" stroke="#4a55b0"/>
+    <path d="M13.5 13.7A26 26 0 0 1 24 7.3" stroke="#4a55b0"/>
+  </svg>
+</body>
+</html>
