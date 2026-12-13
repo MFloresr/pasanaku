@@ -44,3 +44,22 @@ class SocialAccount(models.Model):
 
     def __str__(self):
         return f"{self.get_provider_display()} de {self.user}"
+
+
+class TwoFactor(models.Model):
+    """The authenticator app of an account. Active once `confirmed_at` is set."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="two_factor", verbose_name="usuario")
+    secret = models.TextField("secreto cifrado")
+    confirmed_at = models.DateTimeField("activada el", null=True, blank=True)
+    last_used_step = models.BigIntegerField(null=True, blank=True, editable=False)  # so a code works once
+    recovery_codes = models.JSONField(default=list, blank=True, editable=False)  # hashes
+    failed_attempts = models.PositiveSmallIntegerField(default=0, editable=False)
+    locked_until = models.DateTimeField("bloqueada hasta", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "verificación en dos pasos"
+        verbose_name_plural = "verificaciones en dos pasos"
+
+    def __str__(self):
+        return f"Verificación en dos pasos de {self.user}"

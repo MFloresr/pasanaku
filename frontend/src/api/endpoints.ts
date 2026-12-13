@@ -28,16 +28,34 @@ export interface ExportFilters {
 /** What the provider gave the browser; the server checks it. */
 export type SocialProof = { provider: 'google'; idToken: string } | { provider: 'github'; code: string; redirectUri: string }
 
+/** The first factor was right but the account asks for a code too. */
+export interface TwoFactorChallenge {
+  requires_2fa: true
+  temp_token: string
+}
+export type SignInResult = Tokens | TwoFactorChallenge
+
+export const twoFactorApi = {
+  verify: async (temp_token: string, code: string) => (await http.post<Tokens>('/auth/2fa/verify/', { temp_token, code })).data,
+  status: async () => (await http.get<{ enabled: boolean; recovery_codes_left: number }>('/auth/2fa/')).data,
+  setup: async (password: string) => (await http.post<{ secret: string; qr: string }>('/auth/2fa/setup/', { password })).data,
+  enable: async (code: string) => (await http.post<Tokens & { recovery_codes: string[] }>('/auth/2fa/enable/', { code })).data,
+  disable: async (code: string) => {
+    await http.post('/auth/2fa/disable/', { code })
+  },
+  renewRecoveryCodes: async (code: string) => (await http.post<{ recovery_codes: string[] }>('/auth/2fa/recovery-codes/', { code })).data.recovery_codes,
+}
+
 export const authApi = {
   social: async (proof: SocialProof) => {
     const body = proof.provider === 'google' ? { id_token: proof.idToken } : { code: proof.code, redirect_uri: proof.redirectUri }
-    return (await http.post<Tokens & { password_removed: boolean }>(`/auth/oauth/${proof.provider}/`, body)).data
+    return (await http.post<SignInResult & { password_removed: boolean }>(`/auth/oauth/${proof.provider}/`, body)).data
   },
   register: async (data: { username: string; email: string; first_name?: string; password: string; accept_privacy: boolean }) =>
     (await http.post<User>('/auth/register/', data)).data,
   /** The API accepts either `email` or `username`. */
   login: async (login: string, password: string) =>
-    (await http.post<Tokens>('/auth/login/', login.includes('@') ? { email: login, password } : { username: login, password })).data,
+    (await http.post<SignInResult>('/auth/login/', login.includes('@') ? { email: login, password } : { username: login, password })).data,
   requestPasswordReset: async (email: string) => (await http.post<{ detail: string }>('/auth/password-reset/', { email })).data,
   resetPassword: async (uid: string, token: string, password: string) =>
     (await http.post<{ detail: string }>('/auth/password-reset/confirm/', { uid, token, password })).data,

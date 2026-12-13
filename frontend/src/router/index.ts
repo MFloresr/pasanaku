@@ -18,6 +18,7 @@ export const router = createRouter({
     { path: '/register', name: 'register', component: () => import('@/views/RegisterView.vue'), meta: { public: true, title: 'Crear cuenta' } },
     // `public` also keeps the app layout from re-creating the view when the session appears halfway
     { path: '/auth/github/callback', name: 'github-callback', component: () => import('@/views/OAuthCallbackView.vue'), meta: { public: true, title: 'Entrando con GitHub' } },
+    { path: '/two-factor', name: 'two-factor', component: () => import('@/views/TwoFactorView.vue'), meta: { public: true, title: 'Verificación en dos pasos' } },
     { path: '/forgot-password', name: 'forgot-password', component: () => import('@/views/ForgotPasswordView.vue'), meta: { public: true, title: 'Recuperar contraseña' } },
     { path: '/reset-password', name: 'reset-password', component: () => import('@/views/ResetPasswordView.vue'), meta: { open: true, title: 'Nueva contraseña' } },
     { path: '/dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: 'Inicio' } },

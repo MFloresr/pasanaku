@@ -56,7 +56,7 @@ watch(() => route.fullPath, () => close())
 
 <template>
   <div ref="root" class="relative">
-    <button ref="trigger" type="button" class="btn btn-ghost relative min-h-11 min-w-11" :aria-label="label" :aria-expanded="open" aria-controls="bell-panel" @click="toggle">
+    <button ref="trigger" type="button" class="btn btn-ghost relative min-h-11 min-w-11 px-3 sm:px-4" :aria-label="label" :aria-expanded="open" aria-controls="bell-panel" @click="toggle">
       <Icon name="bell" />
       <span v-if="store.unread" class="absolute right-0.5 top-0.5 grid min-w-5 place-items-center rounded-full bg-secondary px-1 text-xs font-bold leading-5 text-secondary-content" aria-hidden="true">{{ badge }}</span>
     </button>

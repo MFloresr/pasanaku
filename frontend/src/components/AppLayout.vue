@@ -66,7 +66,7 @@ async function logout() {
 
     <header class="sticky top-[var(--demo-bar,0px)] z-40 border-b border-base-300 bg-base-100/95 backdrop-blur">
       <div class="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4 sm:gap-4">
-        <RouterLink to="/dashboard" translate="no" class="flex items-center gap-2 font-display text-xl font-extrabold text-primary" aria-label="Pasanaku, ir al inicio">
+        <RouterLink to="/dashboard" translate="no" class="flex shrink-0 items-center gap-2 font-display text-xl font-extrabold text-primary" aria-label="Pasanaku, ir al inicio">
           <img src="/favicon.svg" alt="" width="32" height="32" class="rounded-lg" />
           Pasanaku
         </RouterLink>
@@ -84,17 +84,17 @@ async function logout() {
           </RouterLink>
         </nav>
 
-        <div class="ml-auto flex items-center gap-1">
+        <div class="ml-auto flex items-center sm:gap-1">
           <NotificationBell />
-          <button type="button" class="btn btn-ghost min-h-11 min-w-11" :aria-label="dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'" @click="toggleTheme">
+          <button type="button" class="btn btn-ghost min-h-11 min-w-11 px-3 sm:px-4" :aria-label="dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'" @click="toggleTheme">
             <Icon :name="dark ? 'sun' : 'moon'" />
           </button>
-          <RouterLink to="/account" class="btn btn-ghost min-h-11" active-class="bg-base-200 font-bold">
+          <RouterLink to="/account" class="btn btn-ghost min-h-11 px-3 sm:px-4" active-class="bg-base-200 font-bold">
             <Icon name="user" />
             <span class="hidden sm:inline">{{ auth.user?.display_name }}</span>
             <span class="sr-only sm:hidden">Mi cuenta</span>
           </RouterLink>
-          <button type="button" class="btn btn-ghost min-h-11" @click="logout">
+          <button type="button" class="btn btn-ghost min-h-11 px-3 sm:px-4" @click="logout">
             <Icon name="logout" />
             <span class="hidden sm:inline">Salir</span>
             <span class="sr-only sm:hidden">Salir</span>

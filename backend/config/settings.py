@@ -133,7 +133,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     # Only the views that declare a `throttle_scope` are limited
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"auth": "30/hour", "oauth": "20/hour", "export": "30/hour", "password_reset": "10/hour"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "30/hour", "oauth": "20/hour", "two_factor": "30/hour", "export": "30/hour", "password_reset": "10/hour"},
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "EXCEPTION_HANDLER": "pasanaku.exceptions.api_exception_handler",
 }

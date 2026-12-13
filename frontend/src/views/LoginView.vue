@@ -10,6 +10,7 @@ import { DEMO_URL } from '@/demo/session'
 import { useAuthStore } from '@/stores/auth'
 import { errorMessage } from '@/utils/errors'
 import { focusFirstError } from '@/utils/focus'
+import { safeNext } from '@/utils/oauth'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -27,9 +28,9 @@ async function submit() {
   if (!parsed.success) return focusFirstError(errors.value)
   busy.value = true
   try {
-    await auth.login(parsed.data.login, parsed.data.password)
-    const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/dashboard'
-    await router.push(next)
+    const signedIn = await auth.login(parsed.data.login, parsed.data.password)
+    const next = safeNext(route.query.next)
+    await router.push(signedIn ? next : { name: 'two-factor', query: { next } })
   } catch (e) {
     formError.value = errorMessage(e, 'No se pudo entrar. Revisa tus datos.')
   } finally {

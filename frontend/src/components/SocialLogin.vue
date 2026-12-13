@@ -33,9 +33,10 @@ async function withGoogle(idToken: string) {
   busy.value = true
   error.value = ''
   try {
-    const removed = await auth.socialLogin({ provider: 'google', idToken })
-    if (removed) ui.info('Por seguridad hemos quitado la contraseña anterior de esta cuenta. Puedes crear otra desde Mi cuenta.')
-    await router.push(safeNext(route.query.next))
+    const { signedIn, passwordRemoved } = await auth.socialLogin({ provider: 'google', idToken })
+    if (passwordRemoved) ui.info('Por seguridad hemos quitado la contraseña anterior de esta cuenta. Puedes crear otra desde Mi cuenta.')
+    const next = safeNext(route.query.next)
+    await router.push(signedIn ? next : { path: '/two-factor', query: { next } })
   } catch (e) {
     error.value = errorMessage(e, 'No se pudo entrar con Google.')
   } finally {

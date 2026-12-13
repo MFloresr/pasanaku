@@ -17,11 +17,11 @@ from django.utils import timezone
 from google.auth import exceptions as google_exceptions
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from pasanaku.exceptions import BusinessRuleError
 from pasanaku.models import PushSubscription
 
+from . import two_factor
 from .models import Profile, SocialAccount
 
 User = get_user_model()
@@ -135,10 +135,11 @@ def _claim_account(user) -> bool:
 def resolve_user(identity: Identity):
     """The account this identity opens: the linked one, else the one with that address, else a new one.
 
-    Returns (user, password_removed).
+    Returns (user, password_removed, link_after_code). An account with a second factor is not touched when found
+    by address: the link is made after the code, so controlling the e-mail is not enough to get in.
     """
     link = SocialAccount.objects.select_related("user").filter(provider=identity.provider, provider_uid=identity.uid).first()
-    removed = False
+    removed, pending = False, None
     if link:
         user = link.user
     else:
@@ -158,12 +159,9 @@ def resolve_user(identity: Identity):
     if not user.is_active:
         raise BusinessRuleError("Esta cuenta está desactivada.", status_code=403, code="inactive_account")
     if not link:
-        removed = _claim_account(user)
-        SocialAccount.objects.create(user=user, provider=identity.provider, provider_uid=identity.uid)
-    return user, removed
-
-
-def issue_session(user) -> dict:
-    """The only place that hands out tokens after a social login (a second factor would be asked here)."""
-    refresh = RefreshToken.for_user(user)
-    return {"access": str(refresh.access_token), "refresh": str(refresh)}
+        if two_factor.is_enabled(user):
+            pending = [str(identity.provider), identity.uid]
+        else:
+            removed = _claim_account(user)
+            SocialAccount.objects.create(user=user, provider=identity.provider, provider_uid=identity.uid)
+    return user, removed, pending

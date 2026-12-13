@@ -8,6 +8,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
+from . import two_factor
 from .models import Profile
 
 User = get_user_model()
@@ -118,6 +119,8 @@ class LoginSerializer(TokenObtainPairSerializer):
         if not attrs.get("username"):
             raise serializers.ValidationError("Indica tu correo o tu nombre de usuario.")
         try:
-            return super().validate(attrs)
+            tokens = super().validate(attrs)
         except AuthenticationFailed:
             raise AuthenticationFailed("Usuario o contraseña incorrectos.") from None
+        # With a second factor those tokens are dropped: the session waits for the code
+        return two_factor.session_for(self.user) if two_factor.is_enabled(self.user) else tokens

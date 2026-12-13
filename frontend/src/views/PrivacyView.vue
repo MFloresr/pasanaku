@@ -41,6 +41,7 @@ const social = !!(googleClientId() || githubClientId())
           <ul class="mt-2 list-disc space-y-1 pl-6">
             <li><strong>Tu cuenta:</strong> usuario, correo, nombre visible y contraseña (guardada cifrada, nunca en claro). Opcionalmente, teléfono y enlace a una imagen de perfil.</li>
             <li v-if="social"><strong>Si entras con Google o GitHub:</strong> nos envían tu nombre, tu correo verificado y un identificador de tu cuenta. No recibimos tu contraseña de esos servicios ni publicamos nada en ellos.</li>
+            <li><strong>Si activas la verificación en dos pasos:</strong> la clave que compartes con tu app de autenticación (guardada cifrada) y la huella de tus códigos de recuperación.</li>
             <li><strong>Tu participación en grupos:</strong> a qué grupos perteneces, tu turno de cobro, tus aportes (importe, estado y fechas) y quién los registró.</li>
             <li><strong>Un registro de actividad</strong> de cada grupo, con usuario y fecha, para que todos los participantes puedan ver qué ha pasado.</li>
             <li><strong>Las multas por retraso</strong> que se hayan calculado en tus aportes, según las reglas de cada grupo, y si el administrador las dio por cobradas o las perdonó.</li>

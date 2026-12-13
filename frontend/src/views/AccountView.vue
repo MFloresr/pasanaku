@@ -6,6 +6,7 @@ import { authApi } from '@/api/endpoints'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import FormField from '@/components/FormField.vue'
 import Icon from '@/components/Icon.vue'
+import TwoFactorSettings from '@/components/TwoFactorSettings.vue'
 import { isInstalled, isIos, usePush } from '@/composables/usePush'
 import { isDemo } from '@/demo/session'
 import { useAuthStore } from '@/stores/auth'
@@ -200,6 +201,8 @@ async function deleteAccount() {
         Enviarme el enlace para crearla
       </button>
     </section>
+
+    <TwoFactorSettings />
 
     <section class="mt-6 rounded-[20px] border-2 border-error bg-base-100 p-6" aria-labelledby="a-borrar">
       <h2 id="a-borrar" class="text-xl font-bold">Borrar mi cuenta</h2>

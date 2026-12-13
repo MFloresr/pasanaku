@@ -186,6 +186,15 @@ En el frontend, `VITE_GOOGLE_CLIENT_ID` y `VITE_GITHUB_CLIENT_ID` son los mismos
 
 Ninguno de los archivos `.env` se sube a Git.
 
+## Verificación en dos pasos
+
+Cada usuario la activa en «Mi cuenta»: escanea un QR con su app de autenticación, confirma con un código y guarda 10 códigos de recuperación de un solo uso. A partir de ahí se pide el código al entrar con contraseña, con Google o con GitHub. Cinco códigos erróneos la bloquean 15 minutos.
+
+- El secreto se guarda cifrado con una clave derivada de `SECRET_KEY`: **si cambias `SECRET_KEY`, las apps configuradas dejan de valer** (los códigos de recuperación siguen funcionando).
+- Si alguien pierde el móvil y los códigos, borra su fila en el panel de administración → «Verificaciones en dos pasos».
+- El panel de administración no pide el segundo factor.
+- Las cuentas creadas con Google o GitHub tienen que crear una contraseña antes de poder activarla.
+
 ## Acceso con Google y GitHub
 
 1. **Google:** en console.cloud.google.com, pantalla de consentimiento y después «Credenciales» → «ID de cliente de OAuth» de tipo web. En «Orígenes de JavaScript autorizados»: `https://pasanaku-web.vercel.app` y, para desarrollo, `http://localhost:5173` y `http://localhost`.

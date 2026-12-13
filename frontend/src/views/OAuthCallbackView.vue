@@ -23,9 +23,9 @@ onMounted(async () => {
   if (!request) return void (error.value = 'Esta respuesta de GitHub no corresponde a tu sesión o ya se ha usado. Vuelve a empezar.')
   if (refused || typeof code !== 'string') return void (error.value = 'No se ha dado permiso en GitHub, así que no hemos entrado.')
   try {
-    const removed = await auth.socialLogin({ provider: 'github', code, redirectUri: githubRedirectUri() })
-    if (removed) ui.info('Por seguridad hemos quitado la contraseña anterior de esta cuenta. Puedes crear otra desde Mi cuenta.')
-    await router.replace(request.next)
+    const { signedIn, passwordRemoved } = await auth.socialLogin({ provider: 'github', code, redirectUri: githubRedirectUri() })
+    if (passwordRemoved) ui.info('Por seguridad hemos quitado la contraseña anterior de esta cuenta. Puedes crear otra desde Mi cuenta.')
+    await router.replace(signedIn ? request.next : { path: '/two-factor', query: { next: request.next } })
   } catch (e) {
     error.value = errorMessage(e, 'No se pudo entrar con GitHub.')
   }

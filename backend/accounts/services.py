@@ -7,7 +7,7 @@ from django.utils import timezone
 from pasanaku.exceptions import BusinessRuleError
 from pasanaku.models import ActivityLog, Contribution, Group, Membership, PushSubscription
 
-from .models import Profile, SocialAccount
+from .models import Profile, SocialAccount, TwoFactor
 
 User = get_user_model()
 DELETED_NAME = "Usuario eliminado"
@@ -31,6 +31,7 @@ def export_user_data(user) -> dict:
             "language": profile.language if profile else "",
             "privacy_policy_accepted_at": profile.privacy_accepted_at.isoformat() if profile and profile.privacy_accepted_at else None,
         },
+        "two_factor_enabled_at": next((t.confirmed_at.isoformat() for t in TwoFactor.objects.filter(user=user, confirmed_at__isnull=False)), None),
         "social_accounts": [{"provider": s.provider, "linked_at": s.created_at.isoformat()} for s in SocialAccount.objects.filter(user=user)],
         "push_devices": [{"device": s.user_agent, "enabled_at": s.created_at.isoformat()} for s in PushSubscription.objects.filter(user=user)],
         "groups_administered": [{"id": g.id, "name": g.name, "status": g.status} for g in Group.objects.filter(admin=user)],
@@ -84,6 +85,7 @@ def delete_account(user, password: str) -> None:
 
     PushSubscription.objects.filter(user=user).delete()  # the phones stop receiving reminders
     SocialAccount.objects.filter(user=user).delete()
+    TwoFactor.objects.filter(user=user).delete()
     Profile.objects.filter(user=user).update(phone="", avatar_url="", privacy_accepted_at=None, email_verified_at=None)
     user.username = f"deleted-{user.pk}"
     user.email = ""

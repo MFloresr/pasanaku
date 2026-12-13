@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from . import oauth, services
+from . import oauth, services, two_factor
 from .models import Profile
 from .serializers import LoginSerializer, MeUpdateSerializer, RegisterSerializer, UserSerializer
 
@@ -117,8 +117,8 @@ class SocialLoginView(APIView):
     def post(self, request):
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user, password_removed = oauth.resolve_user(self.identify(serializer.validated_data))
-        return Response({**oauth.issue_session(user), "password_removed": password_removed})
+        user, password_removed, link = oauth.resolve_user(self.identify(serializer.validated_data))
+        return Response({**two_factor.session_for(user, link), "password_removed": password_removed})
 
 
 class GoogleLoginView(SocialLoginView):
@@ -133,3 +133,64 @@ class GitHubLoginView(SocialLoginView):
 
     def identify(self, data):
         return oauth.github_identity(data["code"], data["redirect_uri"])
+
+
+class CodeSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=32)
+
+
+class ChallengeSerializer(CodeSerializer):
+    temp_token = serializers.CharField(max_length=600)
+
+
+class TwoFactorVerifyView(APIView):
+    """Second step of signing in: the challenge plus a code gives the session."""
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes: list = []
+    throttle_scope = "two_factor"
+
+    def post(self, request):
+        serializer = ChallengeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(two_factor.complete_sign_in(**serializer.validated_data))
+
+
+class TwoFactorStatusView(APIView):
+    def get(self, request):
+        return Response(two_factor.status(request.user))
+
+
+class TwoFactorActionView(APIView):
+    """Base of the changes to the second factor, all of them rate limited."""
+
+    throttle_scope = "two_factor"
+    serializer_class: type[serializers.Serializer] = CodeSerializer
+
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return self.run(request.user, serializer.validated_data)
+
+
+class TwoFactorSetupView(TwoFactorActionView):
+    serializer_class = PasswordSerializer
+
+    def run(self, user, data):
+        return Response(two_factor.start_setup(user, data["password"]))
+
+
+class TwoFactorEnableView(TwoFactorActionView):
+    def run(self, user, data):
+        return Response(two_factor.enable(user, data["code"]))
+
+
+class TwoFactorDisableView(TwoFactorActionView):
+    def run(self, user, data):
+        two_factor.disable(user, data["code"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TwoFactorRecoveryView(TwoFactorActionView):
+    def run(self, user, data):
+        return Response({"recovery_codes": two_factor.renew_recovery_codes(user, data["code"])})
