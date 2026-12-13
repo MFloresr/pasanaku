@@ -199,7 +199,7 @@ export function seedDemoData(now = new Date()): DemoState {
   })
 
   return {
-    me: { ...valeria, email: 'valeria@example.com', first_name: 'Valeria', profile: { avatar_url: '', phone: '', language: 'es' } },
+    me: { ...valeria, email: 'valeria@example.com', first_name: 'Valeria', profile: { avatar_url: '', phone: '', language: 'es' }, has_password: true },
     people,
     groups: [office, family, trip, bonus, party],
     notifications: [

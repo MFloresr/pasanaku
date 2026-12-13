@@ -2,11 +2,18 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 User = get_user_model()
 PASSWORD = "Clave-Segura-2026"
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    """With the real settings (`--ds=config.settings`) the limits are real and would add up from test to test."""
+    cache.clear()
 
 
 def make_user(username):

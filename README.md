@@ -171,6 +171,7 @@ La app queda en <http://localhost:5173>.
 | `DATABASE_URL` | Conexión a PostgreSQL, por ejemplo `postgres://pasanaku:CLAVE@127.0.0.1:5432/pasanaku`. |
 | `CORS_ALLOWED_ORIGINS` | Solo el origen del frontend (`http://localhost:5173`). |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_CLAIM_EMAIL` | Claves de los recordatorios push (`generate_vapid_keys`) y un correo de contacto con `mailto:`. Vacías = recordatorios desactivados. |
+| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Acceso con Google y GitHub (ver «Acceso con Google y GitHub»). Vacías = esa forma de entrar queda desactivada. |
 | `ADMIN_URL` | Dirección del panel de administración (por defecto `admin/`, con la barra final). |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`, `FRONTEND_URL` | Correos de recordatorio (ver «Notificaciones, correos y app instalable»). `EMAIL_HOST` vacío = los correos salen por la consola. |
 
@@ -181,7 +182,17 @@ La app queda en <http://localhost:5173>.
 | `VITE_API_URL` | URL de la API, acabada en `/api/v1`. |
 | `VITE_CONTROLLER_NAME`, `VITE_CONTACT_EMAIL` | Quién es el responsable de los datos; se muestran en la política de privacidad. **Rellénalos antes de publicar la app**; mientras estén vacíos, la política avisa de que están pendientes. |
 
+En el frontend, `VITE_GOOGLE_CLIENT_ID` y `VITE_GITHUB_CLIENT_ID` son los mismos identificadores (nunca el secreto). Sin ellos, los botones salen desactivados en desarrollo y no aparecen en producción.
+
 Ninguno de los archivos `.env` se sube a Git.
+
+## Acceso con Google y GitHub
+
+1. **Google:** en console.cloud.google.com, pantalla de consentimiento y después «Credenciales» → «ID de cliente de OAuth» de tipo web. En «Orígenes de JavaScript autorizados»: `https://pasanaku-web.vercel.app` y, para desarrollo, `http://localhost:5173` y `http://localhost`.
+2. **GitHub:** en github.com/settings/developers → «New OAuth App». Callback: `https://pasanaku-web.vercel.app/auth/github/callback`. Para desarrollo hace falta otra app con `http://localhost:5173/auth/github/callback`.
+3. Pon las variables en Vercel (API y frontend) y vuelve a desplegar. **Antes** de publicar el código hay que aplicar las migraciones en producción.
+
+Si alguien entra con Google o GitHub y ya había una cuenta con ese correo creada con contraseña, se vinculan, se quita la contraseña y se cierran sus sesiones: el registro no comprueba los correos, así que quien la puso podría ser otra persona. Las cuentas de administración no se vinculan.
 
 ## Comandos útiles
 

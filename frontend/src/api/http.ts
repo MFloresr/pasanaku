@@ -79,7 +79,7 @@ http.interceptors.response.use(
   },
   async (error: AxiosError) => {
     const original = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined
-    const isAuthCall = original?.url?.includes('/auth/login/') || original?.url?.includes('/auth/register/')
+    const isAuthCall = original?.url?.includes('/auth/login/') || original?.url?.includes('/auth/register/') || original?.url?.includes('/auth/oauth/')
     if (error.response?.status === 401 && original && !original._retried && !isAuthCall && !isDemoMode() && readTokens()) {
       original._retried = true
       try {

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { authApi } from '@/api/endpoints'
+import { authApi, type SocialProof } from '@/api/endpoints'
 import { clearTokens, readTokens, saveTokens, sessionHooks } from '@/api/http'
 import type { User } from '@/api/types'
 import { exitDemo, isDemoMode } from '@/demo/session'
@@ -32,6 +32,15 @@ export const useAuthStore = defineStore('auth', () => {
     await login(data.username, data.password)
   }
 
+  /** Returns true when the server removed an old password while linking the account. */
+  async function socialLogin(proof: SocialProof) {
+    const { password_removed, access, refresh } = await authApi.social(proof)
+    saveTokens({ access, refresh })
+    user.value = await authApi.me()
+    loaded.value = true
+    return password_removed
+  }
+
   async function updateProfile(data: { first_name?: string; profile?: { phone?: string } }) {
     user.value = await authApi.update(data)
   }
@@ -46,5 +55,5 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
   }
 
-  return { user, loaded, isLoggedIn, restore, login, register, updateProfile, logout }
+  return { user, loaded, isLoggedIn, restore, login, register, socialLogin, updateProfile, logout }
 })

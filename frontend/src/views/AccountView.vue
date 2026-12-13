@@ -79,6 +79,22 @@ async function download() {
   }
 }
 
+// --- First password (accounts made with Google or GitHub) ------------------------------------
+const sendingLink = ref(false)
+const linkSent = ref('')
+
+async function sendPasswordLink() {
+  sendingLink.value = true
+  try {
+    await authApi.requestPasswordReset(auth.user!.email)
+    linkSent.value = `Te hemos enviado un enlace a ${auth.user!.email}. Ábrelo para crear tu contraseña.`
+  } catch (e) {
+    ui.error(errorMessage(e))
+  } finally {
+    sendingLink.value = false
+  }
+}
+
 // --- Delete account --------------------------------------------------------------------------
 const password = ref('')
 const deleteError = ref('')
@@ -175,18 +191,31 @@ async function deleteAccount() {
       </button>
     </section>
 
+    <section v-if="auth.user?.has_password === false" class="mt-6 rounded-[20px] border border-base-300 bg-base-100 p-6" aria-labelledby="a-clave">
+      <h2 id="a-clave" class="text-xl font-bold">Contraseña</h2>
+      <p class="mt-1 text-base-content/70">Entras con Google o GitHub y tu cuenta no tiene contraseña. Puedes crear una para entrar también con tu correo.</p>
+      <p v-if="linkSent" class="mt-4 rounded-[10px] bg-base-200 p-3 text-sm" role="status">{{ linkSent }}</p>
+      <button v-else type="button" class="btn btn-outline mt-4 min-h-11" :disabled="sendingLink" @click="sendPasswordLink">
+        <span v-if="sendingLink" class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+        Enviarme el enlace para crearla
+      </button>
+    </section>
+
     <section class="mt-6 rounded-[20px] border-2 border-error bg-base-100 p-6" aria-labelledby="a-borrar">
       <h2 id="a-borrar" class="text-xl font-bold">Borrar mi cuenta</h2>
       <p class="mt-1 text-base-content/80">
         Se eliminan tu usuario, tu correo, tu nombre y tu teléfono, y tu cuenta pasa a ser «Usuario eliminado». Las rondas y los aportes de tus grupos se conservan sin tu identidad. No se puede deshacer.
       </p>
       <p class="mt-2 text-sm text-base-content/70">No podrás borrarla mientras participes en un pasanaku sin terminar.</p>
+      <p v-if="auth.user?.has_password === false" class="mt-4 text-sm font-medium">Para borrarla, crea antes una contraseña en el apartado de arriba: así confirmas que eres tú.</p>
+      <template v-else>
       <div v-if="deleteError" class="alert alert-error mt-4" role="alert">{{ deleteError }}</div>
       <FormField id="delete-password" label="Tu contraseña" class="mt-4" v-slot="{ describedBy }">
         <input id="delete-password" v-model="password" name="password" type="password" class="input input-bordered w-full min-h-11 sm:w-72" autocomplete="current-password" :aria-describedby="describedBy" />
       </FormField>
       <button type="button" class="btn btn-error min-h-11" :disabled="deleting || isDemo" @click="askToDelete">Borrar mi cuenta</button>
       <p v-if="isDemo" class="mt-2 text-sm text-base-content/70">En la demo no hay ninguna cuenta que borrar.</p>
+      </template>
     </section>
 
     <ConfirmDialog

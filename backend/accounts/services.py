@@ -7,7 +7,7 @@ from django.utils import timezone
 from pasanaku.exceptions import BusinessRuleError
 from pasanaku.models import ActivityLog, Contribution, Group, Membership, PushSubscription
 
-from .models import Profile
+from .models import Profile, SocialAccount
 
 User = get_user_model()
 DELETED_NAME = "Usuario eliminado"
@@ -31,6 +31,7 @@ def export_user_data(user) -> dict:
             "language": profile.language if profile else "",
             "privacy_policy_accepted_at": profile.privacy_accepted_at.isoformat() if profile and profile.privacy_accepted_at else None,
         },
+        "social_accounts": [{"provider": s.provider, "linked_at": s.created_at.isoformat()} for s in SocialAccount.objects.filter(user=user)],
         "push_devices": [{"device": s.user_agent, "enabled_at": s.created_at.isoformat()} for s in PushSubscription.objects.filter(user=user)],
         "groups_administered": [{"id": g.id, "name": g.name, "status": g.status} for g in Group.objects.filter(admin=user)],
         "memberships": [
@@ -61,6 +62,8 @@ def delete_account(user, password: str) -> None:
     Rounds and contributions belong to other people's groups too, so the rows stay, tied to an anonymous
     «Usuario eliminado». It cannot be done while the user would leave a pasanaku half-way.
     """
+    if not user.has_usable_password():
+        raise BusinessRuleError("Antes de borrar la cuenta, crea una contraseña.", status_code=400, code="password_required")
     if not user.check_password(password or ""):
         raise BusinessRuleError("La contraseña no es correcta.", status_code=400, code="wrong_password")
 
@@ -80,7 +83,8 @@ def delete_account(user, password: str) -> None:
     Membership.objects.filter(user=user, group__status=Group.Status.DRAFT, is_active=True).update(is_active=False, order=None)
 
     PushSubscription.objects.filter(user=user).delete()  # the phones stop receiving reminders
-    Profile.objects.filter(user=user).update(phone="", avatar_url="", privacy_accepted_at=None)
+    SocialAccount.objects.filter(user=user).delete()
+    Profile.objects.filter(user=user).update(phone="", avatar_url="", privacy_accepted_at=None, email_verified_at=None)
     user.username = f"deleted-{user.pk}"
     user.email = ""
     user.first_name = DELETED_NAME
@@ -113,8 +117,6 @@ def send_password_reset(email: str) -> None:
         logger.warning("Recuperación de contraseña pedida, pero el servidor no tiene correo configurado.")
         return
     for user in User.objects.filter(email__iexact=email.strip(), is_active=True):
-        if not user.has_usable_password():  # anonymised accounts
-            continue
         uid = urlsafe_base64_encode(force_bytes(user.pk))
         link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?uid={uid}&token={default_token_generator.make_token(user)}"
         context = {"name": user.first_name or user.username, "link": link, "minutes": settings.PASSWORD_RESET_TIMEOUT // 60}
@@ -145,3 +147,5 @@ def reset_password(uid: str, token: str, password: str) -> None:
         raise BusinessRuleError(" ".join(error.messages), status_code=400, code="weak_password") from None
     user.set_password(password)
     user.save(update_fields=["password"])
+    # The link arrived by e-mail, so the address is theirs
+    Profile.objects.update_or_create(user=user, defaults={"email_verified_at": timezone.now()})

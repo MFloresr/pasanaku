@@ -16,6 +16,7 @@ export interface User extends UserBrief {
   email: string
   first_name: string
   profile: { avatar_url: string; phone: string; language: 'es' | 'en' }
+  has_password: boolean // false for accounts created with Google or GitHub
 }
 
 export interface Membership {

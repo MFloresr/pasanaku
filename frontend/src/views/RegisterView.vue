@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { fieldErrors, registerSchema } from '@/api/schemas'
 import AuthLayout from '@/components/AuthLayout.vue'
 import FormField from '@/components/FormField.vue'
+import SocialLogin from '@/components/SocialLogin.vue'
 import { useAuthStore } from '@/stores/auth'
 import { apiFieldErrors, errorMessage } from '@/utils/errors'
 import { focusFirstError } from '@/utils/focus'
@@ -65,6 +66,7 @@ async function submit() {
         {{ busy ? 'Creando la cuenta…' : 'Crear cuenta' }}
       </button>
     </form>
+    <SocialLogin columns />
     <template #footer>
       ¿Ya tienes cuenta?
       <RouterLink to="/login" class="link link-primary font-semibold">Entrar</RouterLink>

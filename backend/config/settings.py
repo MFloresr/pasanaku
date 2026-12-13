@@ -120,13 +120,20 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Pasanaku <no-reply@local
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173")
 PASSWORD_RESET_TIMEOUT = 60 * 60  # the recovery link works for one hour
 
+# Social login. Without them the two endpoints answer 503 and the buttons of the frontend are disabled.
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
+GITHUB_CLIENT_ID = env("GITHUB_CLIENT_ID", default="")
+GITHUB_CLIENT_SECRET = env("GITHUB_CLIENT_SECRET", default="")
+
 # Address of the admin panel (change it in production so it is not the first place bots look)
 ADMIN_URL = env("ADMIN_URL", default="admin/")
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.SessionJWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_THROTTLE_RATES": {"auth": "30/hour", "export": "30/hour", "password_reset": "10/hour"},
+    # Only the views that declare a `throttle_scope` are limited
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {"auth": "30/hour", "oauth": "20/hour", "export": "30/hour", "password_reset": "10/hour"},
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "EXCEPTION_HANDLER": "pasanaku.exceptions.api_exception_handler",
 }
@@ -135,7 +142,13 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
+    "TOKEN_REFRESH_SERIALIZER": "accounts.authentication.SessionRefreshSerializer",
 }
+
+# The request counters of the rate limits. On Vercel each instance has its own memory, so they live in the database
+# (the table is created by the migration accounts.0004).
+if ON_VERCEL:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "django_cache"}}
 
 if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True

@@ -34,10 +34,14 @@ class ProfileSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     profile = ProfileSerializer(read_only=True)
     display_name = serializers.SerializerMethodField()
+    has_password = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "first_name", "display_name", "profile"]
+        fields = ["id", "username", "email", "first_name", "display_name", "profile", "has_password"]
+
+    def get_has_password(self, user) -> bool:
+        return user.has_usable_password()  # false for accounts created with Google or GitHub
 
     def get_display_name(self, user) -> str:
         return user.first_name or user.username

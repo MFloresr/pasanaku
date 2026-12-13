@@ -25,7 +25,14 @@ export interface ExportFilters {
   contribution_status?: string
 }
 
+/** What the provider gave the browser; the server checks it. */
+export type SocialProof = { provider: 'google'; idToken: string } | { provider: 'github'; code: string; redirectUri: string }
+
 export const authApi = {
+  social: async (proof: SocialProof) => {
+    const body = proof.provider === 'google' ? { id_token: proof.idToken } : { code: proof.code, redirect_uri: proof.redirectUri }
+    return (await http.post<Tokens & { password_removed: boolean }>(`/auth/oauth/${proof.provider}/`, body)).data
+  },
   register: async (data: { username: string; email: string; first_name?: string; password: string; accept_privacy: boolean }) =>
     (await http.post<User>('/auth/register/', data)).data,
   /** The API accepts either `email` or `username`. */
