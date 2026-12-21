@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { hayGuia, iniciarGuia } from '@/guia/guia'
+import { canInstallNow, install } from '@/pwa/install'
 import { useNotificationPolling } from '@/composables/useNotificationPolling'
 import { usePush } from '@/composables/usePush'
 import { exitDemo, isDemoMode } from '@/demo/session'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
 import Icon from './Icon.vue'
+import InstallHelp from './InstallHelp.vue'
 import InstallPrompt from './InstallPrompt.vue'
 import NotificationBell from './NotificationBell.vue'
 import OfflineBanner from './OfflineBanner.vue'
@@ -14,6 +17,7 @@ import ToastHost from './ToastHost.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 const push = usePush()
 const notifications = useNotificationsStore()
 useNotificationPolling() // only exists while logged in: this layout is not shown otherwise
@@ -68,10 +72,10 @@ async function logout() {
       <div class="mx-auto flex h-16 max-w-5xl items-center gap-2 px-4 sm:gap-4">
         <RouterLink to="/dashboard" translate="no" class="flex shrink-0 items-center gap-2 font-display text-xl font-extrabold text-primary" aria-label="Pasanaku, ir al inicio">
           <img src="/favicon.svg" alt="" width="32" height="32" class="rounded-lg" />
-          Pasanaku
+          <span class="hidden min-[400px]:inline">Pasanaku</span>
         </RouterLink>
 
-        <nav class="ml-6 hidden gap-1 md:flex" aria-label="Principal">
+        <nav class="ml-6 hidden gap-1 md:flex" aria-label="Principal" data-guia="menu">
           <RouterLink
             v-for="item in NAV"
             :key="item.to"
@@ -85,11 +89,19 @@ async function logout() {
         </nav>
 
         <div class="ml-auto flex items-center sm:gap-1">
-          <NotificationBell />
-          <button type="button" class="btn btn-ghost min-h-11 min-w-11 px-3 sm:px-4" :aria-label="dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'" @click="toggleTheme">
+          <span data-guia="avisos" class="flex"><NotificationBell /></span>
+          <button v-if="hayGuia(route.name)" type="button" class="btn btn-ghost min-h-11 min-w-11 px-3 sm:px-4" aria-label="Guía paso a paso de esta pantalla" title="Guía paso a paso" data-guia="guia" @click="iniciarGuia(route.name)">
+            <Icon name="info" />
+            <span class="hidden lg:inline">Guía</span>
+          </button>
+          <button v-if="canInstallNow" type="button" class="btn btn-ghost min-h-11 min-w-11 px-3 sm:px-4" aria-label="Instalar Pasanaku como app" title="Instalar la app" data-guia="instalar" @click="install">
+            <Icon name="download" />
+            <span class="hidden lg:inline">Instalar</span>
+          </button>
+          <button type="button" class="btn btn-ghost min-h-11 min-w-11 px-3 sm:px-4" data-guia="tema" :aria-label="dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'" @click="toggleTheme">
             <Icon :name="dark ? 'sun' : 'moon'" />
           </button>
-          <RouterLink to="/account" class="btn btn-ghost min-h-11 px-3 sm:px-4" active-class="bg-base-200 font-bold">
+          <RouterLink to="/account" class="btn btn-ghost min-h-11 px-3 sm:px-4" active-class="bg-base-200 font-bold" data-guia="cuenta">
             <Icon name="user" />
             <span class="hidden sm:inline">{{ auth.user?.display_name }}</span>
             <span class="sr-only sm:hidden">Mi cuenta</span>
@@ -112,7 +124,7 @@ async function logout() {
       </p>
     </main>
 
-    <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100 pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Principal">
+    <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-base-300 bg-base-100 pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Principal" data-guia="menu">
       <ul class="mx-auto grid max-w-md grid-cols-3">
         <li v-for="item in NAV" :key="item.to">
           <RouterLink
@@ -127,6 +139,7 @@ async function logout() {
       </ul>
     </nav>
 
+    <InstallHelp />
     <ToastHost />
   </div>
 </template>

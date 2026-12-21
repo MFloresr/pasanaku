@@ -163,3 +163,26 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Globo de la guía paso a paso (Driver.js): usa los colores del tema activo */
+.driver-popover.guia-pasanaku {
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  border: 1px solid var(--color-base-300);
+  border-radius: 1rem;
+  padding: 1rem 1.1rem;
+  max-width: min(340px, calc(100vw - 24px));
+}
+.driver-popover.guia-pasanaku .driver-popover-title { font-family: var(--font-display, inherit); font-size: 1.1rem; font-weight: 800; }
+.driver-popover.guia-pasanaku .driver-popover-description { color: var(--color-base-content); opacity: 0.85; line-height: 1.5; }
+.driver-popover.guia-pasanaku .driver-popover-arrow-side-top { border-top-color: var(--color-base-100); }
+.driver-popover.guia-pasanaku .driver-popover-arrow-side-bottom { border-bottom-color: var(--color-base-100); }
+.driver-popover.guia-pasanaku .driver-popover-arrow-side-left { border-left-color: var(--color-base-100); }
+.driver-popover.guia-pasanaku .driver-popover-arrow-side-right { border-right-color: var(--color-base-100); }
+.driver-popover.guia-pasanaku .driver-popover-progress-text { color: var(--color-base-content); opacity: 0.7; }
+.driver-popover.guia-pasanaku .driver-popover-footer button {
+  min-height: 44px; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--color-base-300);
+  background: var(--color-base-100); color: var(--color-base-content); text-shadow: none; font-weight: 600;
+}
+.driver-popover.guia-pasanaku .driver-popover-footer .driver-popover-next-btn { background: var(--color-primary); color: var(--color-primary-content); border-color: var(--color-primary); }
+.driver-popover.guia-pasanaku .driver-popover-close-btn { color: var(--color-base-content); min-width: 44px; min-height: 44px; }
