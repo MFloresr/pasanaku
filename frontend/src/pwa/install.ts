@@ -12,14 +12,15 @@ const SNOOZE_MS = 30 * 24 * 60 * 60 * 1000 // after "Ahora no" we do not ask aga
 export const canInstall = ref(false)
 let saved: InstallEvent | null = null
 
-/** iPhone/iPad have no install event: there the button explains the steps from «Compartir». */
+/** Without the browser's install event (iPhone/iPad, Chrome inside other apps...) the button explains the steps for the device. */
 export const isIosDevice = ref(false)
+export const isAndroidDevice = ref(false)
 const installed = ref(false)
 /** Show the explanation dialog (iPhone/iPad). */
 export const showIosHelp = ref(false)
 /** Something to offer in the header button (it does NOT honour «Ahora no»: the button is always there to be pressed). */
 const hasEvent = ref(false)
-export const canInstallNow = computed(() => !installed.value && (hasEvent.value || isIosDevice.value))
+export const canInstallNow = computed(() => !installed.value)
 
 function snoozed(): boolean {
   try {
@@ -34,6 +35,7 @@ export function listenForInstall(): void {
   installed.value =
     window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
   isIosDevice.value = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  isAndroidDevice.value = /android/i.test(navigator.userAgent)
   canInstall.value = canInstall.value || (isIosDevice.value && !installed.value && !snoozed())
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault() // no browser mini-infobar: the choice is the user's, in our own button
@@ -51,7 +53,7 @@ export function listenForInstall(): void {
 
 export async function install(): Promise<void> {
   if (!saved) {
-    if (isIosDevice.value) showIosHelp.value = true // no event on iPhone/iPad: explain the steps
+    showIosHelp.value = true // no browser event: explain the steps for this device
     return
   }
   const event = saved
